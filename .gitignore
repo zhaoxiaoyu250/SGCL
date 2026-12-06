@@ -1,0 +1,28 @@
+# .gitignore for SGCL (Visual Studio / .NET + Inno Setup build outputs)
+
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.svclog
+*.scc
+*.vspscc
+*.vssscc
+_ReSharper*/
+*.DotSettings.user
+
+## Build outputs (Inno Setup / publish artifacts — never commit binaries)
+Installer/publish/
+Installer/publish_fd/
+Installer/uninstaller_dist/
+artifacts/
+*.exe.config
+
+## OS
+Thumbs.db
+desktop.ini
+.DS_Store

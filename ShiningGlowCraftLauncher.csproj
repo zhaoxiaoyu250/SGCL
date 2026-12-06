@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>sgcl.ico</ApplicationIcon>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
+    <Product>SGCL</Product>
+    <Company>曙光鸽鸽</Company>
+    <!-- 配置/账号缓存写在程序目录，必须声明管理员权限，否则普通用户无法保存 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 卸载程序由独立的 Installer\Uninstaller\SgclUninstaller.csproj 编译，
+         这里必须把 Installer 目录从主项目的默认 glob 中排除，否则 WinForms 代码会在 WPF 项目里报错。 -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Installer\**</DefaultItemExcludes>
+    <!-- 第三方包（System.Management/CodeDom 11.x）尚未声明支持 net8.0-windows，仅抑制警告，不影响运行。 -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="sgcl.ico" />
+    <Resource Include="Assets\shuguang.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CmlLib.Core" Version="4.1.0" />
+    <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.4.0" />
+    <PackageReference Include="System.Management" Version="11.0.0" />
+  </ItemGroup>
+
+</Project>

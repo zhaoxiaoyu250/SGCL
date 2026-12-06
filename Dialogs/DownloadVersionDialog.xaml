@@ -1,0 +1,115 @@
+<Window x:Class="ShiningGlowCraftLauncher.Dialogs.DownloadVersionDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ShiningGlowCraftLauncher.Controls"
+        Title="下载游戏"
+        Width="640"
+        Height="560"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="White"
+        FontFamily="Microsoft YaHei UI">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="14"/>
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="#E0E6F0" BorderThickness="1" Background="White">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="54"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 标题栏 -->
+            <Grid Grid.Row="0" Background="{DynamicResource ThemeColor}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0">
+                    <TextBlock Text="⬇" FontSize="18" Foreground="White" VerticalAlignment="Center"/>
+                    <TextBlock Text="下载游戏" FontSize="17" FontWeight="Bold" Foreground="White" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button Content="✕" Width="46" Height="54" FontSize="16" Foreground="White"
+                        HorizontalAlignment="Right" Click="BtnClose_Click"/>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="24,18,24,6">
+                <StackPanel>
+                    <Border Background="#F7FAFF" CornerRadius="8" Padding="16" BorderBrush="#E3EBF7" BorderThickness="1" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="目标版本" FontSize="13" Foreground="#888888"/>
+                            <TextBlock x:Name="TxtVersion" Text="1.20.1" FontSize="22" FontWeight="Bold" Foreground="#333333" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="安装目录" FontSize="13" Foreground="#666666" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtInstallDir" Height="36"/>
+                        <Button Grid.Column="1" Content="浏览..." Width="80" Height="36" Margin="10,0,0,0"
+                                BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnBrowse_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="加载器" FontSize="13" Foreground="#666666" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbLoader" Height="36" Margin="0,0,0,16" SelectedIndex="0"
+                              SelectionChanged="CmbLoader_SelectionChanged">
+                        <ComboBoxItem Content="原版（不安装加载器）" Tag="vanilla"/>
+                        <ComboBoxItem Content="Fabric（自动安装）" Tag="fabric"/>
+                        <ComboBoxItem Content="Quilt（自动安装）" Tag="quilt"/>
+                        <ComboBoxItem Content="Forge（自动安装）" Tag="forge"/>
+                        <ComboBoxItem Content="NeoForge（自动安装）" Tag="neoforge"/>
+                    </ComboBox>
+
+                    <StackPanel x:Name="LoaderVersionPanel" Visibility="Collapsed" Margin="0,0,0,16">
+                        <TextBlock Text="加载器版本" FontSize="13" Foreground="#666666" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="CmbLoaderVersion" Height="36" MinWidth="240"/>
+                            <controls:PickaxeLoader x:Name="LoaderFetchBusy" Visibility="Collapsed" Margin="14,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="下载源" FontSize="13" Foreground="#666666" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbSource" Height="36" Margin="0,0,0,16">
+                        <ComboBoxItem Content="Mojang 官方" Tag="official"/>
+                        <ComboBoxItem Content="BMCLAPI 镜像（国内推荐）" Tag="bmclapi"/>
+                    </ComboBox>
+
+                    <Border x:Name="HintBox" Background="#FFF8E6" BorderBrush="#F5DFA4" BorderThickness="1"
+                            CornerRadius="8" Padding="14" Margin="0,0,0,16" Visibility="Collapsed">
+                        <TextBlock x:Name="TxtHint" FontSize="13" Foreground="#8A6D1F" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <StackPanel x:Name="AnimPanel" Orientation="Horizontal" HorizontalAlignment="Center"
+                                Margin="0,2,0,10" Visibility="Collapsed">
+                        <Canvas Width="38" Height="34" VerticalAlignment="Center">
+                            <TextBlock x:Name="AnimPickaxe" Text="⛏" FontSize="24" RenderTransformOrigin="0.5,1"
+                                       Canvas.Left="6" Canvas.Top="2">
+                                <TextBlock.RenderTransform>
+                                    <RotateTransform x:Name="AnimPickaxeRotate" CenterX="12" CenterY="22"/>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                        </Canvas>
+                        <TextBlock Text="正在处理，请稍候..." FontSize="13" Foreground="#666666"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="TxtStatus" Text="准备就绪" FontSize="13" Foreground="#666666" Margin="0,0,0,8"/>
+                    <ProgressBar x:Name="PbProgress" Height="10" Maximum="100" Value="0"/>
+                    <TextBlock x:Name="TxtDetail" Text="" FontSize="12" Foreground="#999999" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="#FAFCFF" BorderBrush="#EDF1F8" BorderThickness="0,1,0,0" Padding="24,14">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnCancel" Content="取消" Width="96" Height="38" Margin="0,0,12,0"
+                            BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnCancel_Click"/>
+                    <Button x:Name="BtnStart" Content="开始下载" Width="140" Height="38"
+                            Background="{DynamicResource ThemeColor}" Foreground="White" FontWeight="Bold"
+                            Click="BtnStart_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

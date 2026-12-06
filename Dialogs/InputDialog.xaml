@@ -1,0 +1,36 @@
+<Window x:Class="ShiningGlowCraftLauncher.Dialogs.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="输入" Height="220" Width="420"
+        WindowStartupLocation="CenterOwner"
+        Background="#FFF4F7FB"
+        WindowStyle="None" ResizeMode="NoResize"
+        FontFamily="Microsoft YaHei UI">
+    <Border x:Name="RootBorder"
+            BorderBrush="{DynamicResource ThemeColor}" BorderThickness="1.5" CornerRadius="8"
+            Background="#FFF4F7FB"
+            MouseLeftButtonDown="RootBorder_MouseLeftButtonDown">
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TxtTitle" Text="标题" FontSize="16" FontWeight="Bold" Foreground="#FF222222"/>
+            <TextBlock x:Name="TxtPrompt" Grid.Row="1" Text="提示" Margin="0,10,0,10"
+                       Foreground="#FF666666" TextWrapping="Wrap"/>
+            <TextBox x:Name="TxtInput" Grid.Row="2" Padding="8,5" FontSize="13"
+                     BorderBrush="#FFD0D7E5" BorderThickness="1" Background="White"
+                     KeyDown="TxtInput_KeyDown"/>
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,14,0,0">
+                <Button Content="确定" Width="84" Height="30" Margin="0,0,8,0" Cursor="Hand"
+                        Background="{DynamicResource ThemeColor}" Foreground="White"
+                        BorderThickness="0" Click="BtnOk_Click"/>
+                <Button Content="取消" Width="84" Height="30" Cursor="Hand"
+                        Background="#FFE6E9EF" Foreground="#FF444444"
+                        BorderThickness="0" Click="BtnCancel_Click"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>
