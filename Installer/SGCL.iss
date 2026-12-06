@@ -2,7 +2,11 @@
 #define MyAppVersion "1.0.2"
 #define MyAppPublisher "曙光鸽鸽"
 #define MyAppExeName "ShiningGlowCraftLauncher.exe"
-#define SiteDownloads "C:\Users\Administrator\Documents\Trae-CN\temp_20261128_01\sgcl-site\downloads"
+; 输出目录：默认相对路径（仓库内 artifacts），CI 或本地可通过 /DSiteDownloads=绝对路径 覆盖。
+; 注意：Inno Setup 的 /D 只能覆盖未在脚本中 #define 的符号，故用 #ifndef 包裹以允许覆盖。
+#ifndef SiteDownloads
+  #define SiteDownloads "..\artifacts"
+#endif
 
 [Setup]
 AppId={{B2E7C4A1-6F3D-4C8A-9E21-7A5D3B1C8F40}
