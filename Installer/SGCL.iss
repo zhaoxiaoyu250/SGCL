@@ -1,5 +1,5 @@
 ﻿#define MyAppName "SGCL"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "曙光鸽鸽"
 #define MyAppExeName "ShiningGlowCraftLauncher.exe"
 ; 输出目录：默认相对路径（仓库内 artifacts），CI 或本地可通过 /DSiteDownloads=绝对路径 覆盖。
@@ -50,9 +50,11 @@ Name: "{group}\卸载 SGCL"; Filename: "{app}\卸载 SGCL.exe"
 Name: "{autodesktop}\SGCL"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [UninstallDelete]
-; 通过“设置 / 控制面板”卸载时，把程序目录中的配置、缓存等残留一并清除
-Type: filesandordirs; Name: "{app}"
-Type: filesandordirs; Name: "{group}"
+; 注意：本安装包把“设置/控制面板”的卸载入口指向自定义卸载器（见 [Code] CurStepChanged），
+; 因此下面这些 Inno 卸载器的清理指令不会执行；实际清理由自定义卸载器负责。
+; 保留注释说明，避免维护者误以为 Inno 会自动清理程序目录。
+; Type: filesandordirs; Name: "{app}"
+; Type: filesandordirs; Name: "{group}"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "启动 SGCL"; Flags: nowait postinstall skipifsilent
@@ -75,23 +77,35 @@ begin
   end;
 end;
 
+function HasDesktop8InRegistry(): Boolean;
+var
+  Versions: TArrayOfString;
+begin
+  Result := RegGetSubkeyNames(HKLM,
+    'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Versions)
+    and (GetArrayLength(Versions) > 0);
+end;
+
 function HasDotNet8Desktop(): Boolean;
 begin
-  Result := HasDesktop8In(ExpandConstant('{pf64}\dotnet')) or HasDesktop8In(ExpandConstant('{pf}\dotnet'));
+  // 机器级、用户级、注册表三处都检测；去掉与 {pf64} 重复的 {pf} 分支
+  Result := HasDesktop8In(ExpandConstant('{pf64}\dotnet'))
+    or HasDesktop8In(ExpandConstant('{localappdata}\Microsoft\dotnet'))
+    or HasDesktop8InRegistry();
 end;
 
 function InitializeSetup(): Boolean;
 var
   ErrorCode: Integer;
 begin
+  // 安装包已改为自包含发布，正常无需运行时；这里只做提示，不再中止安装。
   Result := True;
   if not HasDotNet8Desktop() then
   begin
-    if MsgBox('SGCL 需要 .NET 8 桌面运行时（Desktop Runtime）才能运行。' + #13#10#13#10 +
-              '是否现在打开微软官方下载页面？安装完成后请重新运行本安装包。',
+    if MsgBox('未检测到 .NET 8 桌面运行时。本安装包已自包含运行时，通常无需单独安装；' + #13#10 +
+              '若安装后无法启动，可前往微软官网安装桌面运行时。是否现在打开下载页面？',
               mbConfirmation, MB_YESNO) = IDYES then
       ShellExec('open', DotNetUrl, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
-    Result := False;
   end;
 end;
 

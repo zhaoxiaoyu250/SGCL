@@ -10,14 +10,15 @@
     <AssemblyName>卸载 SGCL</AssemblyName>
     <ApplicationIcon>..\uninstall.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.0.3</Version>
+    <FileVersion>1.0.3.0</FileVersion>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
     <Product>SGCL</Product>
     <Company>曙光鸽鸽</Company>
     <FileDescription>SGCL 卸载程序</FileDescription>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <!-- 自包含：卸载器不依赖 .NET 8 桌面运行时，避免用户先卸载运行时后“卸载入口变砖” -->
+    <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # 打 tag 时需要创建 Release 并上传产物
 
 jobs:
   build:
@@ -23,14 +23,15 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Install Inno Setup
-        run: choco install innosetup -y --no-progress
+      - name: Install Inno Setup (pinned)
+        # 固定版本，避免 Inno 版本漂移导致产物字节不可复现
+        run: choco install innosetup --version=6.4.3 -y --no-progress
 
-      - name: Publish main app
-        run: dotnet publish ShiningGlowCraftLauncher.csproj -c Release -r win-x64 --self-contained false -o Installer/publish_fd
+      - name: Publish main app (self-contained)
+        run: dotnet publish ShiningGlowCraftLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o Installer/publish_fd
 
-      - name: Publish uninstaller
-        run: dotnet publish Installer/Uninstaller/SgclUninstaller.csproj -c Release -r win-x64 --self-contained false -o Installer/uninstaller_dist
+      - name: Publish uninstaller (self-contained)
+        run: dotnet publish Installer/Uninstaller/SgclUninstaller.csproj -c Release -r win-x64 --self-contained true -o Installer/uninstaller_dist
 
       - name: Build installer
         shell: pwsh
@@ -42,17 +43,49 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem artifacts\*.exe | ForEach-Object { Write-Host "Built: $($_.Name) ($($_.Length) bytes)" }
 
-      - name: Compute SHA256
+      - name: Generate version feeds from artifact
         shell: pwsh
         run: |
+          # 以产物为唯一真源生成版本 JSON，杜绝人工搬运哈希造成的漂移
           $exe = Get-ChildItem artifacts\SGCL-Setup-*.exe | Select-Object -First 1
           if (-not $exe) { Write-Error "No installer exe found"; exit 1 }
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $ver = $exe.BaseName -replace '^SGCL-Setup-',''
           @(
             "File=$($exe.Name)",
+            "Version=$ver",
             "Size=$($exe.Length)",
             "SHA256=$hash"
           ) | Set-Content -Path artifacts\SHA256.txt -Encoding ascii
+
+          $version = [ordered]@{
+            version   = $ver
+            installer = "downloads/$($exe.Name)"
+            size      = $exe.Length
+            sha256    = $hash
+            notes     = ""
+          }
+          $version | ConvertTo-Json | Set-Content -Path artifacts\version.json -Encoding utf8
+
+          # versions.json：保留历史条目，仅把当前版本插到最前（站点可直接替换）
+          $release = [ordered]@{
+            version   = $ver
+            date      = (Get-Date -Format 'yyyy-MM-dd')
+            platforms = [ordered]@{
+              windows = [ordered]@{
+                url    = "downloads/$($exe.Name)"
+                size   = $exe.Length
+                sha256 = $hash
+                note   = "Windows 安装版（64 位操作系统），无需单独安装 .NET 运行时"
+              }
+              macos = [ordered]@{ status = 'soon'; note = '跨平台版本移植中，敬请期待' }
+              linux = [ordered]@{ status = 'soon'; note = '跨平台版本移植中，敬请期待' }
+            }
+            notes = @()
+          }
+          $versions = [ordered]@{ latest = $ver; releases = @($release) }
+          $versions | ConvertTo-Json -Depth 8 | Set-Content -Path artifacts\versions.json -Encoding utf8
+
           Write-Host "$($exe.Name) ($($exe.Length) bytes): $hash"
 
       - name: Upload installer artifact
@@ -61,3 +94,16 @@ jobs:
           name: SGCL-Setup
           path: artifacts/
           if-no-files-found: error
+
+      - name: Publish Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/SGCL-Setup-*.exe
+            artifacts/SHA256.txt
+            artifacts/version.json
+            artifacts/versions.json
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

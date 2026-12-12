@@ -10,8 +10,8 @@ public class AppConfig
     /// <summary>下载源：official 或 bmclapi。</summary>
     public string DownloadSource { get; set; } = "official";
 
-    /// <summary>下载并发线程数。</summary>
-    public int MaxDownloadThreads { get; set; } = 64;
+    /// <summary>下载并发线程数（默认 8，避免对官方源过于激进触发限流）。</summary>
+    public int MaxDownloadThreads { get; set; } = 8;
 
     /// <summary>主题色十六进制，如 #1772E2。</summary>
     public string ThemeColor { get; set; } = "#1772E2";
@@ -49,6 +49,15 @@ public class AppConfig
     /// <summary>是否启用页面、胶囊与加载动画。</summary>
     public bool EnableAnimations { get; set; } = true;
 
-    /// <summary>更新源，可填 http(s) 地址或本地 version.json 路径；默认读取已部署的官网。</summary>
+    /// <summary>是否允许从 minotar.net 拉取在线头像（会发送玩家名）。关闭后使用内置占位图。</summary>
+    public bool UseOnlineAvatar { get; set; } = true;
+
+    /// <summary>游戏成功启动后自动退出启动器，释放内存。</summary>
+    public bool QuitAfterLaunch { get; set; }
+
+    /// <summary>离线模式：不连接微软服务器，用离线用户名启动。</summary>
+    public bool OfflineMode { get; set; }
+
+    /// <summary>更新源：远程地址必须是 https；也可填本地 version.json 绝对路径。默认读取已部署的官网。</summary>
     public string UpdateSource { get; set; } = "https://sgcl.pages.dev/version.json";
 }

@@ -14,8 +14,10 @@ public static class ConfigService
 
     private const int DefaultRamMb = 4096;
     private const int MinRamMb = 512;
-    private const int DefaultMaxThreads = 64;
-    private const int MaxThreadsHardLimit = 128;
+    private const int DefaultMaxThreads = 8;
+    private const int MaxThreadsHardLimit = 32;
+    /// <summary>选盘时要求的最小可用空间，避免选中总容量大但已快满的盘。</summary>
+    private const long MinFreeSpaceBytes = 20L * 1024 * 1024 * 1024;
     private const int MinWindowWidth = 320;
     private const int MinWindowHeight = 240;
     private const int DefaultWindowWidth = 854;
@@ -27,9 +29,23 @@ public static class ConfigService
 
     public static string BaseDir => AppDomain.CurrentDomain.BaseDirectory;
 
-    /// <summary>用户数据目录（%APPDATA%\SGCL），配置与账号缓存都写在这里。</summary>
-    public static string UserDataDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SGCL");
+    /// <summary>
+    /// 用户数据目录：默认 %APPDATA%\SGCL；若程序目录下存在 portable.txt 标记文件，
+    /// 则改用程序目录下的 data 子目录（便携模式，可随 U 盘携带）。
+    /// </summary>
+    public static string UserDataDir
+    {
+        get
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(BaseDir, "portable.txt")))
+                    return Path.Combine(BaseDir, "data");
+            }
+            catch { }
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SGCL");
+        }
+    }
 
     public static string GlobalConfigPath => Path.Combine(UserDataDir, "sgcl_config.json");
     public static string LegacyGlobalConfigPath => Path.Combine(BaseDir, "sgcl_config.txt");
@@ -180,17 +196,19 @@ public static class ConfigService
     }
 
     /// <summary>
-    /// 用于「新下载」的目录：如果目标在 C 盘且存在可写的非 C 盘，
-    /// 返回非 C 盘的最大磁盘默认目录；否则原样返回。
+    /// 用于「新下载」的目录：只有当传入值仍是旧版默认目录（%APPDATA%\.minecraft）时，
+    /// 才替换为可用空间最大的非 C 盘；用户显式选择过的目录（包括 C 盘）一律尊重原值。
     /// </summary>
     public static string PreferNonSystemDrive(string path)
     {
         try
         {
             if (string.IsNullOrWhiteSpace(path)) return DefaultGamePath();
-            // 提升：Path.GetFullPath 原值只算一次，避免重复计算
+
             var full = Path.GetFullPath(path).TrimEnd('\\');
-            if (!full.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase))
+            var legacyDefault = Path.GetFullPath(AppDataMinecraftPath()).TrimEnd('\\');
+            // 只有“从未改过路径”的旧默认目录才做迁移，已保存的选择不静默改写
+            if (!string.Equals(full, legacyDefault, StringComparison.OrdinalIgnoreCase))
                 return path;
 
             var target = DefaultGamePath();
@@ -205,7 +223,7 @@ public static class ConfigService
         }
     }
 
-    /// <summary>按总容量从大到小找第一个可写的非 C 固定磁盘（结果缓存，避免重复写入测试文件）。</summary>
+    /// <summary>按可用空间从大到小找第一个可写的非 C 固定磁盘（结果缓存，避免重复写入测试文件）。</summary>
     private static DriveInfo? LargestWritableNonSystemDrive()
     {
         if (!_largestDriveResolved)
@@ -223,22 +241,45 @@ public static class ConfigService
             foreach (var drive in DriveInfo.GetDrives()
                          .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
                          .Where(d => !string.Equals(d.Name.Substring(0, 1), "C", StringComparison.OrdinalIgnoreCase))
-                         .OrderByDescending(d => d.TotalSize))
+                         .Where(d => SafeFreeSpace(d) >= MinFreeSpaceBytes)
+                         .OrderByDescending(SafeFreeSpace))
             {
-                try
-                {
-                    var probe = Path.Combine(drive.RootDirectory.FullName, "SGCL");
-                    Directory.CreateDirectory(probe);
-                    var testFile = Path.Combine(probe, ".write_test");
-                    File.WriteAllText(testFile, "ok");
-                    File.Delete(testFile);
+                if (IsDirectoryWritable(drive.RootDirectory.FullName))
                     return drive;
-                }
-                catch { /* 该磁盘不可写，尝试下一个 */ }
             }
         }
         catch { /* 磁盘枚举失败按只有 C 盘处理 */ }
         return null;
+    }
+
+    private static long SafeFreeSpace(DriveInfo drive)
+    {
+        try { return drive.AvailableFreeSpace; }
+        catch { return 0; }
+    }
+
+    /// <summary>
+    /// 用临时子目录探测可写性，结束后连目录一起删除，不在用户盘上留下 SGCL 空目录。
+    /// </summary>
+    private static bool IsDirectoryWritable(string root)
+    {
+        var probe = Path.Combine(root, "SGCL_probe_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(probe);
+            var testFile = Path.Combine(probe, ".write_test");
+            File.WriteAllText(testFile, "ok");
+            File.Delete(testFile);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            try { Directory.Delete(probe, true); } catch { }
+        }
     }
 
     /// <summary>是否是旧的 C 盘默认目录且里面没有任何游戏数据（可用于安全迁移）。</summary>
@@ -251,12 +292,18 @@ public static class ConfigService
                     StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            var versions = Path.Combine(full, "versions");
-            if (Directory.Exists(versions) && Directory.GetDirectories(versions).Length > 0) return false;
-            var mods = Path.Combine(full, "mods");
-            if (Directory.Exists(mods) && Directory.GetFiles(mods).Length > 0) return false;
-            var saves = Path.Combine(full, "saves");
-            if (Directory.Exists(saves) && Directory.GetDirectories(saves).Length > 0) return false;
+            // 版本、模组、存档、资源包、光影、截图…只要任一项有内容，就视为“有数据”，不迁移
+            string[] dataDirs = { "versions", "mods", "saves", "resourcepacks", "shaderpacks", "screenshots" };
+            foreach (var dir in dataDirs)
+            {
+                var target = Path.Combine(full, dir);
+                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                    return false;
+            }
+
+            // 根目录下若还有配置文件（options.txt、launcher_profiles.json 等）也不迁移
+            if (Directory.Exists(full) && Directory.EnumerateFiles(full).Any())
+                return false;
 
             return !string.Equals(DefaultGamePath(), path, StringComparison.OrdinalIgnoreCase);
         }

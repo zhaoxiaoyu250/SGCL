@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace ShiningGlowCraftLauncher.Services;
@@ -11,20 +12,32 @@ public sealed class UpdateInfo
     public string Version { get; init; } = "";
     public string InstallerUrl { get; init; } = "";
     public long Size { get; init; }
+    public string Sha256 { get; init; } = "";
     public string Notes { get; init; } = "";
     public string SourcePath { get; init; } = "";
 }
 
-/// <summary>读取官网最新版本号并下载安装包。支持 http(s) 地址与本地 version.json。</summary>
+/// <summary>
+/// 读取官网最新版本号并下载安装包。远程更新源只接受 https；
+/// 下载后强制校验 SHA-256，校验不通过一律删除并拒绝执行。
+/// </summary>
 public static class UpdateService
 {
+    // 元数据（version.json）很短，单独用短超时；安装包下载用长超时
+    private static readonly TimeSpan MetadataTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(30);
     private const double ProgressReportStep = 1.0;
+
+    private static readonly HttpClient MetaHttp =
+        AppInfo.CreateHttpClient(MetadataTimeout, AppInfo.UpdateUserAgent);
 
     private static readonly HttpClient Http =
         AppInfo.CreateHttpClient(DownloadTimeout, AppInfo.UpdateUserAgent);
 
-    /// <summary>按优先级列出候选更新源：用户配置 → 程序目录 → 上层目录 → 本机官网目录。</summary>
+    /// <summary>
+    /// 按优先级列出候选更新源：用户显式配置（远程必须 https）→ 程序目录下的 version.json。
+    /// 不再枚举用户桌面/文档/盘根等可写目录，避免本地文件把更新源指向恶意安装包。
+    /// </summary>
     public static IEnumerable<string> ResolveCandidates(string? configured)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -40,57 +53,29 @@ public static class UpdateService
         if (!string.IsNullOrWhiteSpace(configured))
         {
             var custom = configured.Trim();
-            // 允许直接填网站目录
+            // 允许直接填网站目录（本地路径）
             if (!custom.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                && !custom.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                && !IsHttp(custom))
                 custom = Path.Combine(custom, "version.json");
             Add(custom);
         }
 
+        // 程序目录旁的 version.json 仅供离线安装包内置使用
         var baseDir = AppContext.BaseDirectory;
         Add(Path.Combine(baseDir, "version.json"));
-        Add(Path.Combine(baseDir, "..", "version.json"));
-
-        foreach (var found in FindLocalSites())
-            Add(Path.Combine(found, "version.json"));
 
         return result;
     }
 
-    /// <summary>在本机常见的站点目录中寻找 version.json，方便本地测试。</summary>
-    private static IEnumerable<string> FindLocalSites()
+    /// <summary>校验更新源协议：远程地址必须是 https，本地路径放行。</summary>
+    public static bool IsAllowedSource(string? value)
     {
-        var roots = new[]
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Trae-CN"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Trae-CN"),
-            Path.GetPathRoot(Environment.CurrentDirectory) ?? "C:\\"
-        };
-
-        foreach (var root in roots)
-        {
-            if (!Directory.Exists(root)) continue;
-            IEnumerable<string> dirs;
-            try
-            {
-                dirs = root.Equals(Path.GetPathRoot(root), StringComparison.OrdinalIgnoreCase)
-                    ? Array.Empty<string>()
-                    : Directory.EnumerateDirectories(root);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var dir in dirs.Take(40))
-            {
-                var site = Path.Combine(dir, "sgcl-site");
-                if (File.Exists(Path.Combine(site, "version.json")))
-                    yield return site;
-                if (File.Exists(Path.Combine(dir, "version.json")))
-                    yield return dir;
-            }
-        }
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        var v = value.Trim();
+        if (v.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) return false;
+        if (v.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return true;
+        // 其余按本地路径处理，必须是绝对路径或不含协议
+        return !v.Contains("://", StringComparison.Ordinal);
     }
 
     public static async Task<(UpdateInfo? Info, string? Error)> CheckAsync(string? configured, CancellationToken ct = default)
@@ -118,7 +103,7 @@ public static class UpdateService
     private static async Task<string> ReadTextAsync(string source, CancellationToken ct)
     {
         if (IsHttp(source))
-            return await Http.GetStringAsync(source, ct).ConfigureAwait(false);
+            return await MetaHttp.GetStringAsync(source, ct).ConfigureAwait(false);
         if (!File.Exists(source))
             throw new FileNotFoundException("未找到 version.json", source);
         return await File.ReadAllTextAsync(source, ct).ConfigureAwait(false);
@@ -145,6 +130,7 @@ public static class UpdateService
             Version = version.Trim(),
             InstallerUrl = ResolveInstaller(source, installer),
             Size = size,
+            Sha256 = GetString(root, "sha256").Trim(),
             Notes = GetString(root, "notes"),
             SourcePath = source
         };
@@ -164,8 +150,7 @@ public static class UpdateService
     }
 
     private static bool IsHttp(string value) =>
-        value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>比较版本号，1.0.0 与 1.0 视为相同。</summary>
     public static bool IsNewer(string latest, string current)
@@ -174,22 +159,26 @@ public static class UpdateService
         return l > c;
     }
 
+    /// <summary>
+    /// 严格解析 1~4 段纯数字版本号；超过 4 段或含非数字（如 1.0.3-beta）一律视为无法比较。
+    /// </summary>
     private static bool TryParseVersion(string text, out Version version)
     {
         version = new Version(0, 0, 0, 0);
         if (string.IsNullOrWhiteSpace(text)) return false;
+
         var parts = text.Trim().TrimStart('v', 'V').Split('.');
+        if (parts.Length == 0 || parts.Length > 4) return false;
+
         var nums = new int[4];
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < parts.Length; i++)
         {
-            if (i < parts.Length && int.TryParse(parts[i].Trim(), NumberStyles.Integer,
-                    CultureInfo.InvariantCulture, out var n) && n >= 0)
-                nums[i] = n;
-            else if (i < parts.Length)
+            if (!int.TryParse(parts[i].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 0)
                 return false;
+            nums[i] = n;
         }
         version = new Version(nums[0], nums[1], nums[2], nums[3]);
-        return parts.Length > 0;
+        return true;
     }
 
     /// <summary>下载安装包到临时目录；本地路径与网络地址都支持。</summary>
@@ -199,7 +188,9 @@ public static class UpdateService
         if (string.IsNullOrWhiteSpace(info.InstallerUrl))
             throw new InvalidOperationException("版本信息中没有安装包地址");
 
-        var target = Path.Combine(Path.GetTempPath(), $"SGCL-Setup-{info.Version}.exe");
+        // 文件名带随机段，避免落在可预测路径被同机低权限进程抢先替换
+        var target = Path.Combine(Path.GetTempPath(),
+            $"SGCL-Setup-{info.Version}-{Guid.NewGuid():N}.exe");
         if (File.Exists(target)) File.Delete(target);
 
         if (!IsHttp(info.InstallerUrl))
@@ -208,45 +199,47 @@ public static class UpdateService
                 throw new FileNotFoundException("未找到安装包", info.InstallerUrl);
             File.Copy(info.InstallerUrl, target, true);
             progress?.Report(100);
-            return target;
+            // 本地文件同样要过下面的哈希校验，不在此处提前返回
         }
-
-        using var response = await Http.GetAsync(info.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength ?? info.Size;
-
-        try
+        else
         {
-            await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-            await using (var dest = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+            using var response = await Http.GetAsync(info.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength ?? info.Size;
+
+            try
             {
-                var buffer = new byte[AppInfo.DownloadBufferSize];
-                long done = 0;
-                var lastReported = -1.0;
-                int read;
-                while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                await using (var dest = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    await dest.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                    done += read;
-                    if (total > 0)
+                    var buffer = new byte[AppInfo.DownloadBufferSize];
+                    long done = 0;
+                    var lastReported = -1.0;
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                     {
-                        var percent = done * 100.0 / total;
-                        if (percent - lastReported >= ProgressReportStep)
+                        await dest.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                        done += read;
+                        if (total > 0)
                         {
-                            progress?.Report(percent);
-                            lastReported = percent;
+                            var percent = done * 100.0 / total;
+                            if (percent - lastReported >= ProgressReportStep)
+                            {
+                                progress?.Report(percent);
+                                lastReported = percent;
+                            }
                         }
                     }
                 }
+                progress?.Report(100);
             }
-            progress?.Report(100);
-        }
-        catch
-        {
-            // 下载中断时清理不完整的安装包，避免下次被当成有效文件复用
-            TryDeleteFile(target);
-            throw;
+            catch
+            {
+                // 下载中断时清理不完整的安装包，避免下次被当成有效文件复用
+                TryDeleteFile(target);
+                throw;
+            }
         }
 
         if (info.Size > 0 && new FileInfo(target).Length != info.Size)
@@ -254,6 +247,24 @@ public static class UpdateService
             TryDeleteFile(target);
             throw new IOException("安装包大小与版本信息不一致，可能下载不完整");
         }
+
+        // 强制校验 SHA-256：缺少哈希或校验失败都必须拒绝执行，防止被替换/篡改的安装包提权运行
+        if (string.IsNullOrWhiteSpace(info.Sha256))
+        {
+            TryDeleteFile(target);
+            throw new IOException("版本信息缺少 SHA-256，出于安全考虑已拒绝执行安装包");
+        }
+
+        string actual;
+        await using (var fs = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true))
+            actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false));
+
+        if (!string.Equals(actual, info.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            TryDeleteFile(target);
+            throw new IOException("安装包 SHA-256 校验失败，已拒绝执行（文件可能被篡改或下载损坏）");
+        }
+
         return target;
     }
 

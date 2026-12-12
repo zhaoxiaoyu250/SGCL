@@ -772,7 +772,11 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="自动下载 Java" VerticalAlignment="Center" Foreground="#333333"/>
-                                                <Button Grid.Column="1" Content="下载并配置 Java 21" Width="150" Height="32" Background="{DynamicResource ThemeColor}" Foreground="White" Click="BtnDownloadJava_Click"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <Button Content="Java 21（1.20.5+）" Width="150" Height="32" Background="{DynamicResource ThemeColor}" Foreground="White" Click="BtnDownloadJava_Click" Tag="21"/>
+                                                    <Button Content="Java 17（1.18~1.20.4）" Width="165" Height="32" Margin="8,0,0,0" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnDownloadJava_Click" Tag="17"/>
+                                                    <Button Content="Java 8（1.16.5-）" Width="140" Height="32" Margin="8,0,0,0" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnDownloadJava_Click" Tag="8"/>
+                                                </StackPanel>
                                             </Grid>
 
                                             <Grid Margin="0,0,0,10">
@@ -782,6 +786,23 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="JVM 参数" VerticalAlignment="Center" Foreground="#333333"/>
                                                 <TextBox x:Name="TxtJvmArgs" Grid.Column="1" Height="34" ToolTip="额外 JVM 参数，用空格分隔，例如 -XX:+UseG1GC -XX:MaxGCPauseMillis=50"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="100"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="参数预设" VerticalAlignment="Center" Foreground="#333333"/>
+                                                <ComboBox x:Name="CmbJvmPreset" Grid.Column="1" Width="300" Height="34" SelectedIndex="0"
+                                                          SelectionChanged="CmbJvmPreset_SelectionChanged"
+                                                          ToolTip="选择后自动填入上方的 JVM 参数，可再手动微调">
+                                                    <ComboBoxItem Content="不使用预设" Tag="none"/>
+                                                    <ComboBoxItem Content="G1GC 通用优化" Tag="g1"/>
+                                                    <ComboBoxItem Content="大内存整合包（大堆 + G1）" Tag="bigpack"/>
+                                                    <ComboBoxItem Content="ZGC 低延迟（Java 17+）" Tag="zgc"/>
+                                                    <ComboBoxItem Content="低配电脑（小堆 + 快速启动）" Tag="low"/>
+                                                </ComboBox>
                                             </Grid>
 
                                             <Grid>
@@ -824,6 +845,10 @@
                                                     <ComboBoxItem Content="隔离所有版本（PCL 推荐）" Tag="all"/>
                                                 </ComboBox>
                                             </Grid>
+
+                                            <CheckBox x:Name="ChkOfflineMode" Content="离线模式（不连接微软服务器）" Margin="100,12,0,0"
+                                                      Click="ChkOfflineMode_Click"
+                                                      ToolTip="使用下方填写的离线用户名进入单人游戏，不会向微软服务器发起请求。请遵守 Minecraft EULA。"/>
                                         </StackPanel>
                                     </Border>
 
@@ -832,7 +857,23 @@
                                             <TextBlock Text="全局内存分配" FontSize="16" FontWeight="Bold" Margin="0,0,0,15" Foreground="{DynamicResource ThemeColor}"/>
                                             <TextBlock x:Name="TxtGlobalMemoryInfo" Text="正在检测系统内存..." Foreground="#666666" Margin="0,0,0,10"/>
                                             <Slider x:Name="SliderGlobalRam" Minimum="1024" Maximum="8192" Value="4096" TickFrequency="512" IsSnapToTickEnabled="True" Margin="10,0,10,5" ValueChanged="SliderGlobalRam_ValueChanged"/>
-                                            <TextBlock x:Name="TxtGlobalRamValue" Text="4096 MB" HorizontalAlignment="Right" FontSize="12" Foreground="#888888"/>
+                                            <Grid>
+                                                <TextBlock x:Name="TxtGlobalRamValue" Text="4096 MB" HorizontalAlignment="Right" FontSize="12" Foreground="#888888"/>
+                                                <Button Content="智能建议" HorizontalAlignment="Left" Height="28" Padding="12,0" BorderBrush="#D0D7E5" BorderThickness="1"
+                                                        Click="BtnSuggestMemory_Click" ToolTip="根据物理内存与该版本已装 Mod 数量给出推荐值"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="White" CornerRadius="8" Padding="20" BorderBrush="#E6ECF5" BorderThickness="1" Margin="0,0,0,15">
+                                        <StackPanel>
+                                            <TextBlock Text="问题排查" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" Foreground="{DynamicResource ThemeColor}"/>
+                                            <TextBlock Text="遇到启动失败、Mod 冲突等问题时，可生成一份诊断报告（含系统信息、Java 版本、显卡、最近日志），反馈时直接附上。" FontSize="13" Foreground="#888888" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="生成诊断报告 (zip)" Width="170" Height="34" Background="{DynamicResource ThemeColor}" Foreground="White" Click="BtnBuildDiagnostic_Click"/>
+                                                <Button Content="查看实时日志" Width="130" Height="34" Margin="10,0,0,0" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnOpenLogViewer_Click"/>
+                                                <Button Content="打开日志目录" Width="130" Height="34" Margin="10,0,0,0" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnOpenGameLogs_Click"/>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
 
@@ -870,6 +911,14 @@
                                                       ToolTip="控制页面滑动、筛选胶囊与加载动画；关闭可减少动态效果"/>
                                             <TextBlock Text="关闭后保留状态反馈与进度显示，适合偏好低动态效果的用户。"
                                                        FontSize="12" Foreground="#999999" Margin="26,6,0,0" TextWrapping="Wrap"/>
+                                            <CheckBox x:Name="ChkUseOnlineAvatar" Content="使用在线头像" Click="ChkUseOnlineAvatar_Click"
+                                                      Margin="0,14,0,0"
+                                                      ToolTip="开启后会向 minotar.net 发送你的玩家名以获取头像（只发送玩家名）；关闭则使用内置占位图。头像会缓存在本地，同一名字不会重复请求。"/>
+                                            <TextBlock Text="关闭后将不再向 minotar.net 发送玩家名，改为显示内置占位头像。"
+                                                       FontSize="12" Foreground="#999999" Margin="26,6,0,0" TextWrapping="Wrap"/>
+                                            <CheckBox x:Name="ChkQuitAfterLaunch" Content="游戏启动后自动退出启动器"
+                                                      Margin="0,14,0,0" Click="ChkQuitAfterLaunch_Click"
+                                                      ToolTip="游戏成功启动后关闭启动器以释放内存，适合低配电脑。下次启动游戏需重新打开启动器。"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -901,7 +950,12 @@
                                                     <ComboBoxItem Content="Mojang 官方" Tag="official"/>
                                                     <ComboBoxItem Content="BMCLAPI 镜像" Tag="bmclapi"/>
                                                 </ComboBox>
+                                                <Button Grid.Column="2" Content="测速" Width="70" Height="34" Margin="10,0,0,0"
+                                                        BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnTestMirror_Click"
+                                                        ToolTip="测量官方源与 BMCLAPI 镜像的延迟，自动切换到更快的一个"/>
                                             </Grid>
+                                            <TextBlock x:Name="TxtMirrorSpeed" Text="点击「测速」可自动选择更快的下载源。"
+                                                       FontSize="12" Foreground="#888888" Margin="100,8,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -921,7 +975,7 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="当前版本" VerticalAlignment="Center" Foreground="#333333"/>
-                                                <TextBlock x:Name="TxtCurrentVersion" Grid.Column="1" Text="v1.0.1" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCurrentVersion" Grid.Column="1" Text="v1.0.3" FontWeight="Bold" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="2" Text="官方安装版" FontSize="12" Foreground="#999999" VerticalAlignment="Center"/>
                                             </Grid>
 
@@ -1025,7 +1079,7 @@
                                         <TextBlock Text="基于 .NET 8 / WPF 与 CmlLib.Core 构建，支持原版、Fabric、Quilt、Forge、NeoForge 与 Modrinth 资源下载。"
                                                    FontSize="13" Foreground="#888888" Margin="0,8,0,0" TextWrapping="Wrap"/>
                                         <TextBlock Text="感谢所有测试与反馈的朋友。" FontSize="13" Foreground="#888888" Margin="0,8,0,0"/>
-                                        <TextBlock x:Name="TxtAboutVersion" Text="版本 v1.0.1" FontSize="12" Foreground="{DynamicResource ThemeColor}" Margin="0,8,0,0"/>
+                                        <TextBlock x:Name="TxtAboutVersion" Text="版本 v1.0.3" FontSize="12" Foreground="{DynamicResource ThemeColor}" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1102,7 +1156,7 @@
                                 <Border Background="White" CornerRadius="8" Padding="20" BorderBrush="#E6ECF5" BorderThickness="1" Margin="0,0,0,15">
                                     <StackPanel Orientation="Horizontal">
                                         <Border Width="50" Height="50" CornerRadius="8" Background="#F0F0F0" ClipToBounds="True">
-                                            <Image x:Name="ImgVersionIcon" Source="https://minotar.net/helm/Steve/100.png"/>
+                                            <Image x:Name="ImgVersionIcon" Source="/Assets/grass.png"/>
                                         </Border>
                                         <StackPanel Margin="15,0,0,0">
                                             <TextBlock x:Name="TxtVOverviewName" Text="版本名" FontSize="18" FontWeight="Bold"/>
@@ -1125,6 +1179,12 @@
                                         <WrapPanel>
                                             <Button Content="版本文件夹" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenVersionFolder_Click"/>
                                             <Button Content="Mod 文件夹" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenModsFolder_Click"/>
+                                            <Button Content="存档目录" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenSaves_Click"/>
+                                            <Button Content="截图目录" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenScreenshots_Click"/>
+                                            <Button Content="资源包排序" Width="130" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenResources_Click"/>
+                                            <Button Content="服务器列表" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenServers_Click"/>
+                                            <Button Content="版本动态" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnOpenNews_Click"/>
+                                            <Button Content="导出配置清单" Width="130" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="0,0,10,10" Click="BtnExportVersionConfig_Click"/>
                                             <Button Content="删除版本" Width="120" Height="35" Background="#FFF0F0" Foreground="Red" BorderBrush="#FFCCCC" BorderThickness="1" Margin="0,0,10,10" Click="BtnDeleteVersion_Click"/>
                                         </WrapPanel>
                                     </StackPanel>
@@ -1170,17 +1230,25 @@
                             </Grid.RowDefinitions>
                             <Border Background="White" CornerRadius="8" Padding="20" BorderBrush="#E6ECF5" BorderThickness="1" Margin="0,0,0,15">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="打开文件夹" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnOpenModsFolder_Click"/>
-                                    <Button Content="从文件安装" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnInstallModFile_Click"/>
-                                    <Button Content="刷新列表" Width="120" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnRefreshVersionMods_Click"/>
+                                    <Button Content="打开文件夹" Width="110" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Click="BtnOpenModsFolder_Click"/>
+                                    <Button Content="从文件安装" Width="110" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnInstallModFile_Click"/>
+                                    <Button Content="启用/禁用" Width="110" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnToggleVersionMod_Click"
+                                            ToolTip="也可直接双击列表中的 Mod 切换"/>
+                                    <Button Content="导入整合包" Width="110" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnImportModpack_Click"
+                                            ToolTip="支持 Modrinth 整合包（.mrpack）与含 overrides 的 zip"/>
+                                    <Button Content="检查更新" Width="100" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnCheckModUpdates_Click"
+                                            ToolTip="用本地文件哈希查询 Modrinth，列出有新版本的 Mod"/>
+                                    <Button Content="刷新列表" Width="100" Height="35" BorderBrush="#D0D7E5" BorderThickness="1" Margin="10,0,0,0" Click="BtnRefreshVersionMods_Click"/>
                                 </StackPanel>
                             </Border>
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                 <ListBox x:Name="LstVersionMods" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstVersionMods_MouseDoubleClick"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="White" CornerRadius="6" Margin="0,0,0,10" Padding="15" BorderBrush="#E6ECF5" BorderThickness="1">
+                                            <Border Background="White" CornerRadius="6" Margin="0,0,0,10" Padding="15" BorderBrush="#E6ECF5" BorderThickness="1"
+                                                    Opacity="{Binding RowOpacity}">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="40"/>
@@ -1188,8 +1256,20 @@
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="24" VerticalAlignment="Center"/>
                                                     <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding Size}" FontSize="13" Foreground="#888888" Margin="0,5,0,0"/>
+                                                        <TextBlock Text="{Binding Note}" FontSize="12" Foreground="#C05621" Margin="0,4,0,0"
+                                                                   TextWrapping="Wrap">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Note}" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>

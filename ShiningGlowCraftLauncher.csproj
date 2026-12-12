@@ -7,30 +7,33 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>sgcl.ico</ApplicationIcon>
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <Version>1.0.3</Version>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <FileVersion>1.0.3.0</FileVersion>
     <Product>SGCL</Product>
     <Company>曙光鸽鸽</Company>
-    <!-- 配置/账号缓存写在程序目录，必须声明管理员权限，否则普通用户无法保存 -->
+    <!-- 程序以 asInvoker 运行，配置与账号缓存写在 %APPDATA%\SGCL（见 ConfigService），无需管理员权限 -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 卸载程序由独立的 Installer\Uninstaller\SgclUninstaller.csproj 编译，
          这里必须把 Installer 目录从主项目的默认 glob 中排除，否则 WinForms 代码会在 WPF 项目里报错。 -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Installer\**</DefaultItemExcludes>
-    <!-- 第三方包（System.Management/CodeDom 11.x）尚未声明支持 net8.0-windows，仅抑制警告，不影响运行。 -->
-    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <Content Include="sgcl.ico" />
     <Resource Include="Assets\shuguang.png" />
+    <Resource Include="Assets\grass.png" />
+    <Resource Include="Assets\avatar-default.png" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
     <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.4.0" />
-    <PackageReference Include="System.Management" Version="11.0.0" />
+    <!-- 与 net8.0 运行时对齐，避免使用差三个大版本的包 -->
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <!-- 微软账号令牌用 DPAPI 加密落盘 -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 
 </Project>

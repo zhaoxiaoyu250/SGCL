@@ -7,7 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
+using System.Windows.Threading;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows;
@@ -32,6 +34,9 @@ public partial class MainWindow : Window
     private AppConfig _config = new();
 
     private Process? _gameProcess;
+
+    /// <summary>游戏进程监控计时器（刷新运行时长与内存占用）。</summary>
+    private readonly DispatcherTimer _gameMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private string _currentSearchType = "vanilla";
     private string _currentSettingsTab = "launch";
     private string _currentVersionTab = "overview";
@@ -78,6 +83,19 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // 记录 XAML 中初始可见的页面，避免首次点击当前页时重复触发切换动画
+        _currentPage = FindVisiblePage();
+
+        // 全局按钮动效（悬停上浮 / 按下回弹 / 点击脉冲）
+        WireButtonAnimations();
+
+        // 游戏进程监控：运行中每 2 秒刷新耗时与内存占用
+        _gameMonitor.Tick += (_, _) => UpdateGameMonitor();
+        _gameMonitor.Start();
+
+        // 列表项生成后逐项淡入（错峰），让数据加载更有层次
+        LstOnlineVersions.ItemContainerGenerator.StatusChanged += (_, _) => AnimateGeneratedItems(LstOnlineVersions);
+        LstModrinthResults.ItemContainerGenerator.StatusChanged += (_, _) => AnimateGeneratedItems(LstModrinthResults);
 
         // 关键：先检测内存设定 Slider 上限，再加载配置写入 Value，
         // 避免存档内存超过默认 Maximum 时抛 ArgumentOutOfRangeException。
@@ -145,10 +163,76 @@ public partial class MainWindow : Window
         MainContentArea.BeginAnimation(MarginProperty, moveUp);
     }
 
+    // ===================== 全局按钮动效（一次注册覆盖所有按钮） =====================
+
+    private void WireButtonAnimations()
+    {
+        AddHandler(Button.MouseEnterEvent, new MouseEventHandler(OnAnyButtonEnter), true);
+        AddHandler(Button.MouseLeaveEvent, new MouseEventHandler(OnAnyButtonLeave), true);
+        AddHandler(Button.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnAnyButtonDown), true);
+        AddHandler(Button.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(OnAnyButtonUp), true);
+    }
+
+    private static Button? FindAncestorButton(DependencyObject? node)
+    {
+        var depth = 0;
+        while (node is not null && depth++ < 24)
+        {
+            if (node is Button b) return b;
+            node = node is Visual v ? VisualTreeHelper.GetParent(v) : LogicalTreeHelper.GetParent(node);
+        }
+        return null;
+    }
+
+    private void OnAnyButtonEnter(object sender, MouseEventArgs e)
+    {
+        var b = FindAncestorButton(e.OriginalSource as DependencyObject);
+        if (b is not null && b.IsEnabled) UiAnimations.HoverLift(b);
+    }
+
+    private void OnAnyButtonLeave(object sender, MouseEventArgs e)
+    {
+        var b = FindAncestorButton(e.OriginalSource as DependencyObject);
+        if (b is not null) UiAnimations.HoverReset(b);
+    }
+
+    private void OnAnyButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var b = FindAncestorButton(e.OriginalSource as DependencyObject);
+        if (b is not null && b.IsEnabled) UiAnimations.PressDown(b);
+    }
+
+    private void OnAnyButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var b = FindAncestorButton(e.OriginalSource as DependencyObject);
+        if (b is null || !b.IsEnabled) return;
+        UiAnimations.PressRelease(b);
+        UiAnimations.RippleScale(b);
+    }
+
+    /// <summary>列表容器生成完成后，对前若干项做错峰淡入。</summary>
+    private void AnimateGeneratedItems(ItemsControl list)
+    {
+        if (!_animationsEnabled) return;
+        if (list.ItemContainerGenerator.Status
+            != System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated) return;
+
+        var items = new List<FrameworkElement>();
+        for (var i = 0; i < list.Items.Count && i < 16; i++)
+            if (list.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement fe)
+                items.Add(fe);
+
+        if (items.Count > 0)
+            UiAnimations.StaggerFadeIn(items, 220, 35);
+    }
+
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         // DetectSystemMemory 已在构造函数中执行（用于先设定 Slider 上限再加载配置），此处无需重复
         ThemeService.ApplyFromConfig(_config);
+
+        // 内容区入场动画
+        UiAnimations.ContentEnter(MainContentArea);
 
         // 不铺满屏幕：把窗口限制在工作区内，并确保不是最大化状态
         WindowState = WindowState.Normal;
@@ -174,6 +258,27 @@ public partial class MainWindow : Window
                 if (s != null) { _session = s; ApplySessionToUI(); }
             }
             catch { /* 忽略，用户可手动重新登录 */ }
+        }
+
+        // 命令行指定的版本：选中并直接启动，方便快捷方式/第三方工具调用
+        var cliVersion = App.StartupLaunchVersion;
+        if (!string.IsNullOrWhiteSpace(cliVersion))
+        {
+            var match = CmbLocalVersions.Items.Cast<object>()
+                .Select(o => o?.ToString())
+                .FirstOrDefault(v => string.Equals(v, cliVersion, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                CmbLocalVersions.SelectedItem = match;
+                SetStatus($"命令行启动：{match}");
+                await Task.Delay(600);
+                BtnLaunch_Click(BtnLaunch, new RoutedEventArgs());
+            }
+            else
+            {
+                MessageBox.Show($"命令行指定的版本「{cliVersion}」未安装。", "未找到版本",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
     }
 
@@ -212,8 +317,12 @@ public partial class MainWindow : Window
         TxtThreadsValue.Text = ((int)SliderThreads.Value).ToString();
         CmbDownloadSource.SelectedIndex = _config.DownloadSource == "bmclapi" ? 1 : 0;
         ChkEnableAnimations.IsChecked = _config.EnableAnimations;
+        ChkUseOnlineAvatar.IsChecked = _config.UseOnlineAvatar;
+        ChkQuitAfterLaunch.IsChecked = _config.QuitAfterLaunch;
+        ChkOfflineMode.IsChecked = _config.OfflineMode;
         _animationsEnabled = _config.EnableAnimations;
         Controls.PickaxeLoader.AnimationsEnabled = _animationsEnabled;
+        UiAnimations.Enabled = _animationsEnabled;
 
         // 版本号与更新源
         TxtCurrentVersion.Text = AppInfo.DisplayVersion;
@@ -257,8 +366,12 @@ public partial class MainWindow : Window
         _config.DownloadSource = (CmbDownloadSource.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "official";
         _config.ModSort = (CmbModSort.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "relevance";
         _config.EnableAnimations = ChkEnableAnimations.IsChecked == true;
+        _config.UseOnlineAvatar = ChkUseOnlineAvatar.IsChecked == true;
+        _config.QuitAfterLaunch = ChkQuitAfterLaunch.IsChecked == true;
+        _config.OfflineMode = ChkOfflineMode.IsChecked == true;
         _animationsEnabled = _config.EnableAnimations;
         Controls.PickaxeLoader.AnimationsEnabled = _animationsEnabled;
+        UiAnimations.Enabled = _animationsEnabled;
         _config.LastUsername = _session.Username ?? "";
         ConfigService.SaveGlobal(_config);
         _launchService.Configure(_config.GamePath, _config.DownloadSource, _config.MaxDownloadThreads);
@@ -267,43 +380,52 @@ public partial class MainWindow : Window
     // ===================== 页面导航 =====================
 
     private int _currentPageIndex = 0;
+    private FrameworkElement? _currentPage;
+
+    private FrameworkElement[]? _allPages;
+    private FrameworkElement[] AllPages => _allPages ??=
+        new[] { Page_Launch, Page_Download, Page_Settings, Page_More, Page_VersionSettings, Page_ModDetail };
+
+    private FrameworkElement? FindVisiblePage() => AllPages.FirstOrDefault(p => p.Visibility == Visibility.Visible);
 
     private void ShowPage(FrameworkElement page, int? pageIndex = null)
     {
-        Page_Launch.Visibility = Visibility.Collapsed;
-        Page_Download.Visibility = Visibility.Collapsed;
-        Page_Settings.Visibility = Visibility.Collapsed;
-        Page_More.Visibility = Visibility.Collapsed;
-        Page_VersionSettings.Visibility = Visibility.Collapsed;
-        Page_ModDetail.Visibility = Visibility.Collapsed;
-        page.Visibility = Visibility.Visible;
+        // 已经停留在当前页：不重复触发切换动画
+        if (page == _currentPage) return;
 
-        // 左右滑动切换（主页→下载→设置），并带淡入
         var index = pageIndex ?? PageIndex(page);
         var direction = index >= _currentPageIndex ? 1 : -1;
+        var oldPage = _currentPage ?? FindVisiblePage();
+
+        _currentPage = page;
         _currentPageIndex = index;
 
-        page.Opacity = 0;
-        var transform = page.RenderTransform as TranslateTransform;
-        if (transform == null)
+        // 目标页可能正处于退场动画中（快速来回点击）：先清掉它的动画并复位，
+        // 避免被上一次退场的 Completed 折叠掉
+        page.BeginAnimation(UIElement.OpacityProperty, null);
+        if (page.RenderTransform is TranslateTransform pt)
+            pt.BeginAnimation(TranslateTransform.XProperty, null);
+
+        // 折叠除目标页与旧页外的所有页面；旧页保留可见用于退场动画，结束后再折叠
+        foreach (var p in AllPages)
         {
-            transform = new TranslateTransform();
-            page.RenderTransform = transform;
+            if (p == page || p == oldPage) continue;
+            p.Visibility = Visibility.Collapsed;
         }
-        transform.Y = 0;
-        transform.X = 55 * direction;
+        page.Visibility = Visibility.Visible;
+
         if (!_animationsEnabled)
         {
+            if (oldPage != null && oldPage != page) oldPage.Visibility = Visibility.Collapsed;
+            if (page.RenderTransform is TranslateTransform t0) t0.X = 0;
             page.Opacity = 1;
-            transform.X = 0;
             return;
         }
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        page.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
-        transform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(55 * direction, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
+        // 旧页向行进反方向滑出 + 淡出；新页从行进方向滑入 + 淡入 → 左右切换都连贯
+        if (oldPage != null && oldPage != page)
+            UiAnimations.PageExit(oldPage, direction);
+        UiAnimations.PageTransition(page, direction);
     }
 
     private int PageIndex(FrameworkElement page)
@@ -824,14 +946,85 @@ public partial class MainWindow : Window
     private static readonly Dictionary<string, BitmapImage> AvatarCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, BitmapImage> IconCache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>异步加载头像：后台下载→限制解码尺寸→冻结→缓存，避免阻塞 UI 线程和重复下载。</summary>
+    private static BitmapImage? _defaultAvatar;
+    private static BitmapImage DefaultAvatar => _defaultAvatar ??= LoadPackImage("/Assets/avatar-default.png");
+
+    private static BitmapImage LoadPackImage(string path)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.UriSource = new Uri("pack://application:,,," + path);
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
+    private static string AvatarCacheDir =>
+        Path.Combine(ConfigService.UserDataDir, "avatars");
+
+    private static string AvatarCacheFile(string name)
+    {
+        var safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars()));
+        return Path.Combine(AvatarCacheDir, safe + ".png");
+    }
+
+    private static BitmapImage? TryLoadCachedAvatar(string name)
+    {
+        try
+        {
+            var file = AvatarCacheFile(name);
+            if (!File.Exists(file)) return null;
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = 100;
+            bmp.UriSource = new Uri(file);
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch { return null; }
+    }
+
+    private static void SaveAvatarCache(string name, byte[] bytes)
+    {
+        try
+        {
+            Directory.CreateDirectory(AvatarCacheDir);
+            File.WriteAllBytes(AvatarCacheFile(name), bytes);
+        }
+        catch { /* 缓存写入失败不影响使用 */ }
+    }
+
+    /// <summary>
+    /// 异步加载头像：优先本地缓存，其次（仅在用户允许在线头像时）从 minotar.net 拉取并缓存到本地。
+    /// 用户关闭在线头像或加载失败时使用内置占位图，不外联。
+    /// </summary>
     private async void LoadAvatarAsync(string name)
     {
+        if (string.IsNullOrWhiteSpace(name)) name = "Steve";
+
         if (AvatarCache.TryGetValue(name, out var cached))
         {
             ImgAvatar.Source = cached;
             return;
         }
+
+        var local = TryLoadCachedAvatar(name);
+        if (local != null)
+        {
+            AvatarCache[name] = local;
+            ImgAvatar.Source = local;
+            return;
+        }
+
+        if (!_config.UseOnlineAvatar)
+        {
+            ImgAvatar.Source = DefaultAvatar;
+            return;
+        }
+
         try
         {
             var url = $"https://minotar.net/helm/{Uri.EscapeDataString(name)}/100.png";
@@ -846,12 +1039,14 @@ public partial class MainWindow : Window
                 bmp.EndInit();
                 bmp.Freeze(); // 冻结后可跨线程安全赋值给 UI
             }
+            SaveAvatarCache(name, bytes);
             AvatarCache[name] = bmp;
             await Dispatcher.InvokeAsync(() => ImgAvatar.Source = bmp);
         }
         catch
         {
-            // 头像加载失败不影响使用
+            // 头像加载失败不影响使用：显示占位图
+            await Dispatcher.InvokeAsync(() => ImgAvatar.Source = DefaultAvatar);
         }
     }
 
@@ -943,11 +1138,28 @@ public partial class MainWindow : Window
             BtnLaunch.IsEnabled = false;
             // 文件齐全就不再下载校验，直接启动
             var ready = _launchService.IsVersionReady(version);
+
+            // 磁盘空间预检：需要下载时预留 6GB，避免下载到一半空间不足
+            if (!ready && !HasEnoughDiskSpace(_config.GamePath, 6L * 1024 * 1024 * 1024))
+            {
+                if (MessageBox.Show($"游戏目录所在磁盘剩余空间不足 6 GB，可能无法完成下载。\n立即启动可能失败，是否仍要继续？",
+                        "磁盘空间不足", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                {
+                    SetStatus("已取消启动：磁盘空间不足");
+                    return;
+                }
+            }
+
             SetStatus(ready ? $"正在启动 {version}..." : $"正在检查 {version} 所需文件...");
             SetBusy(true);
 
+            // 离线模式：使用离线会话，不连接微软服务器
+            var session = _config.OfflineMode
+                ? MSession.CreateOfflineSession(string.IsNullOrWhiteSpace(_config.LastUsername) ? "Player" : _config.LastUsername)
+                : _session;
+
             var option = LaunchService.BuildLaunchOption(
-                _session, ram, java,
+                session, ram, java,
                 BuildEffectiveJvmArgs(),
                 _config.WindowWidth,
                 _config.WindowHeight,
@@ -973,6 +1185,7 @@ public partial class MainWindow : Window
             }
 
             var startedAt = DateTime.Now;
+            PlaytimeService.RecordStart(version);
             _gameProcess = process;
             _gameProcess.EnableRaisingEvents = true;
             _gameProcess.Exited += (_, _) => Dispatcher.Invoke(() =>
@@ -980,16 +1193,15 @@ public partial class MainWindow : Window
                 int exitCode = -1;
                 try { exitCode = process.ExitCode; } catch { }
                 var lived = DateTime.Now - startedAt;
-                if (lived.TotalSeconds < 8 && exitCode != 0)
+                PlaytimeService.RecordEnd(version, lived);
+                if (exitCode != 0 || lived.TotalSeconds < 8)
                 {
-                    SetStatus($"游戏启动后立即退出（退出码 {exitCode}）");
-                    MessageBox.Show(
-                        "游戏启动后立即退出。常见原因：\n" +
-                        "· Java 版本与游戏不匹配（1.20.5+ 需要 Java 21）\n" +
-                        "· 内存设置过小或过大\n" +
-                        "· 使用了不兼容的 Mod\n\n" +
-                        $"退出码：{exitCode}",
-                        "启动失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    // 读取 latest.log / crash-reports 做本地诊断，给出可读原因
+                    CrashReport report;
+                    try { report = CrashDiagnosis.Analyze(_config.GamePath, version, exitCode); }
+                    catch { report = new CrashReport(new[] { new CrashFinding("分析日志失败", "请手动打开日志查看报错。") }, null, null, ""); }
+                    SetStatus($"游戏异常退出（退出码 {exitCode}）");
+                    ShowCrashDialog(version, exitCode, report);
                 }
                 else
                 {
@@ -1003,7 +1215,15 @@ public partial class MainWindow : Window
             SetStatus($"正在启动 {version}...");
             await Task.Delay(1500);
             if (!process.HasExited)
+            {
                 SetStatus($"游戏已启动（{version}）");
+                // 启动后自动退出启动器（可选）
+                if (_config.QuitAfterLaunch)
+                {
+                    await Task.Delay(800);
+                    Application.Current.Shutdown();
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -1017,8 +1237,160 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BtnOpenVersionSettings_Click(object sender, RoutedEventArgs e)
+    /// <summary>展示崩溃诊断结果；有日志时可直接跳转到日志目录。</summary>
+    private void ShowCrashDialog(string version, int exitCode, CrashReport report)
     {
+        var sb = new StringBuilder();
+        sb.AppendLine($"版本 {version} 异常退出（退出码 {exitCode}）。");
+        sb.AppendLine();
+        foreach (var f in report.Findings)
+        {
+            sb.AppendLine($"● {f.Title}");
+            sb.AppendLine("  " + f.Suggestion);
+            sb.AppendLine();
+        }
+
+        if (!string.IsNullOrWhiteSpace(report.Excerpt))
+        {
+            sb.AppendLine("日志关键行：");
+            var excerpt = report.Excerpt.Length > 320 ? report.Excerpt[..320] + "…" : report.Excerpt;
+            sb.AppendLine(excerpt);
+        }
+
+        var logDir = report.CrashReportPath != null
+            ? Path.GetDirectoryName(report.CrashReportPath)
+            : report.LogPath != null ? Path.GetDirectoryName(report.LogPath) : null;
+
+        if (logDir == null)
+        {
+            MessageBox.Show(sb.ToString(), "启动失败诊断", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("是否打开日志所在文件夹？");
+        if (MessageBox.Show(sb.ToString(), "启动失败诊断", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            OpenFolder(logDir!);
+    }
+
+    private void BtnOpenResources_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new Dialogs.ResourcesWindow(_config.GamePath) { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void BtnOpenServers_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new Dialogs.ServersWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void BtnOpenNews_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new Dialogs.NewsWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    /// <summary>批量检查 Mod 更新：计算本地 SHA-1 → 查询 Modrinth → 逐项确认下载替换。</summary>
+    private async void BtnCheckModUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_managingVersion)) return;
+        var modsDir = ResolveManagingModsDir();
+        if (!Directory.Exists(modsDir))
+        {
+            MessageBox.Show("当前版本还没有 Mod 目录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var jars = Directory.GetFiles(modsDir, "*.jar")
+            .Where(f => !f.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (jars.Count == 0)
+        {
+            MessageBox.Show("没有启用的 Mod 可供检查。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            SetBusy(true);
+            SetStatus("正在计算文件哈希并查询更新…");
+
+            var hashes = new List<(string FilePath, string Sha1)>();
+            foreach (var jar in jars)
+            {
+                var sha1 = await Task.Run(() =>
+                {
+                    using var fs = new FileStream(jar, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(fs));
+                });
+                hashes.Add((jar, sha1));
+            }
+
+            var updates = await ModrinthService.CheckUpdatesAsync(hashes, _managingVersion);
+            SetBusy(false);
+
+            if (updates.Count == 0)
+            {
+                SetStatus("所有 Mod 均为最新版本");
+                MessageBox.Show("没有发现可更新的 Mod（仅能识别来自 Modrinth 的 Mod）。",
+                    "检查完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"发现 {updates.Count} 个可更新 Mod：");
+            sb.AppendLine();
+            foreach (var u in updates)
+                sb.AppendLine($"· {Path.GetFileName(u.LocalFile)} → {u.NewVersion}");
+            sb.AppendLine();
+            sb.AppendLine("是否立即下载并替换？旧文件会备份到 mods\\backup 目录。");
+
+            if (MessageBox.Show(sb.ToString(), "发现更新", MessageBoxButton.OKCancel, MessageBoxImage.Question)
+                != MessageBoxResult.OK) return;
+
+            var backupDir = Path.Combine(modsDir, "backup");
+            Directory.CreateDirectory(backupDir);
+            var ok = 0;
+            var failed = 0;
+
+            foreach (var u in updates)
+            {
+                try
+                {
+                    SetStatus($"正在更新 {Path.GetFileName(u.LocalFile)}…");
+                    var bytes = await DownloadHttp.GetByteArrayAsync(u.DownloadUrl);
+                    if (!string.IsNullOrWhiteSpace(u.NewSha1))
+                    {
+                        var actual = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes));
+                        if (!string.Equals(actual, u.NewSha1, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("哈希校验失败");
+                    }
+
+                    File.Move(u.LocalFile, Path.Combine(backupDir, Path.GetFileName(u.LocalFile)), true);
+                    var target = Path.Combine(modsDir, string.IsNullOrWhiteSpace(u.FileName)
+                        ? Path.GetFileName(u.LocalFile) : u.FileName);
+                    // 若新文件名与原文件相同，就直接覆盖原路径
+                    if (File.Exists(target)) File.Delete(target);
+                    await File.WriteAllBytesAsync(target, bytes);
+                    ok++;
+                }
+                catch { failed++; }
+            }
+
+            LoadVersionMods();
+            SetStatus($"Mod 更新完成：成功 {ok} 个，失败 {failed} 个");
+            MessageBox.Show($"更新完成。\n成功 {ok} 个，失败 {failed} 个。\n旧文件已备份到：\n{backupDir}",
+                "更新结果", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false);
+            MessageBox.Show($"检查更新失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnOpenVersionSettings_Click(object sender, RoutedEventArgs e)    {
         var version = CmbLocalVersions.SelectedItem?.ToString();
         if (string.IsNullOrEmpty(version))
         {
@@ -1027,12 +1399,12 @@ public partial class MainWindow : Window
         }
         _managingVersion = version;
         TxtVOverviewName.Text = version;
-        LoadIconAsync(ImgVersionIcon, "https://minecraft.wiki/images/Grass_Block_JE8.png", 64);
         _versionConfig = ConfigService.LoadVersion(_config.GamePath, version);
         CmbVersionIsolation.SelectedIndex = _versionConfig.IsVersionIsolated ? 0 : 1;
         SliderVSettingsRam.Value = Math.Min(_versionConfig.RamMb > 0 ? _versionConfig.RamMb : _config.GlobalRamMb, (int)SliderVSettingsRam.Maximum);
         TxtVJavaPath.Text = _versionConfig.JavaPath;
         TxtVOverviewDesc.Text = _versionConfig.Description;
+        AppendPlaytimeToOverview(version);
         LoadVersionMods();
         ShowPage(Page_VersionSettings);
         SelectVersionTab("overview");
@@ -1310,7 +1682,7 @@ public partial class MainWindow : Window
             var versionsDir = Path.Combine(_config.GamePath, "versions");
             var packName = Path.GetFileNameWithoutExtension(dlg.FileName);
             string? baseVersion = null;
-            var files = new List<(string Path, string Url)>();
+            var files = new List<(string Path, string Url, string Sha1)>();
 
             var mrIndex = Path.Combine(temp, "modrinth.index.json");
             var cfManifest = Path.Combine(temp, "manifest.json");
@@ -1341,7 +1713,15 @@ public partial class MainWindow : Window
                                 .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
                             : null;
                         if (!string.IsNullOrWhiteSpace(rel) && !string.IsNullOrWhiteSpace(url))
-                            files.Add((rel!, url!));
+                        {
+                            // Modrinth 索引自带 sha1，下载后校验，避免载入被篡改的 jar
+                            var sha1 = f.TryGetProperty("hashes", out var hs)
+                                       && hs.ValueKind == JsonValueKind.Object
+                                       && hs.TryGetProperty("sha1", out var h1)
+                                ? h1.GetString() ?? ""
+                                : "";
+                            files.Add((rel!, url!, sha1));
+                        }
                     }
                 }
             }
@@ -1373,6 +1753,13 @@ public partial class MainWindow : Window
             }
 
             var safeName = SanitizeName(packName);
+            // 导入前先确认：创建的是独立版本目录，会占用额外磁盘空间
+            var confirm = MessageBox.Show(
+                $"整合包：{packName}\n基础版本：{baseVersion}\n待下载文件：{files.Count} 个\n\n" +
+                $"将新建独立版本「{safeName}」并导入配置与 Mod，是否继续？",
+                "确认导入整合包", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.OK) return;
+
             var target = Path.Combine(versionsDir, safeName);
             int index = 2;
             while (Directory.Exists(target))
@@ -1407,7 +1794,7 @@ public partial class MainWindow : Window
                 // targetRoot 对每个文件都相同，提到循环外避免重复 GetFullPath 与字符串拼接
                 var targetRoot = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 int done = 0;
-                foreach (var (rel, url) in files)
+                foreach (var (rel, url, sha1) in files)
                 {
                     SetStatus($"正在下载整合包文件 {done + 1}/{files.Count}：{rel}");
                     var dest = Path.GetFullPath(Path.Combine(target, rel.Replace('/', Path.DirectorySeparatorChar)));
@@ -1417,6 +1804,18 @@ public partial class MainWindow : Window
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                         var bytes = await http.GetByteArrayAsync(url).ConfigureAwait(false);
+
+                        // 有官方哈希时先校验再落盘，避免把被替换的文件写进实例
+                        if (!string.IsNullOrWhiteSpace(sha1))
+                        {
+                            var actual = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes));
+                            if (!string.Equals(actual, sha1, StringComparison.OrdinalIgnoreCase))
+                            {
+                                failedDownloads++;
+                                continue;
+                            }
+                        }
+
                         await File.WriteAllBytesAsync(dest, bytes).ConfigureAwait(false);
                         done++;
                     }
@@ -2172,7 +2571,7 @@ public partial class MainWindow : Window
             TxtLatestVersion.Text = "v" + info.Version;
             TxtUpdateNotes.Text = string.IsNullOrWhiteSpace(info.Notes) ? "" : "· " + info.Notes;
             var sourceLine = string.IsNullOrWhiteSpace(_config.UpdateSource)
-                ? $"\n更新源（自动探测）：{info.SourcePath}" : "";
+                ? $"\n更新源：{info.SourcePath}" : "";
 
             if (UpdateService.IsNewer(info.Version, AppInfo.Version))
             {
@@ -2238,10 +2637,21 @@ public partial class MainWindow : Window
 
     private void BtnSaveUpdateSource_Click(object sender, RoutedEventArgs e)
     {
-        _config.UpdateSource = TxtUpdateSource.Text.Trim();
+        var source = TxtUpdateSource.Text.Trim();
+
+        // 远程更新源只允许 https：明文 http 会让中间人完整接管更新链路
+        if (!UpdateService.IsAllowedSource(source))
+        {
+            MessageBox.Show("出于安全考虑，更新源只支持以 https:// 开头的地址（或本地 version.json 文件路径），不接受 http:// 明文地址。",
+                "更新源无效", MessageBoxButton.OK, MessageBoxImage.Warning);
+            TxtUpdateSource.Text = _config.UpdateSource;
+            return;
+        }
+
+        _config.UpdateSource = source;
         SaveGlobalConfig();
         TxtUpdateStatus.Text = string.IsNullOrWhiteSpace(_config.UpdateSource)
-            ? "已清空更新源，检查更新时将自动探测本机官网目录。"
+            ? "已清空更新源，检查更新时将读取程序目录下的 version.json。"
             : $"更新源已保存：{_config.UpdateSource}";
         SetStatus("更新源已保存");
     }
@@ -2319,6 +2729,12 @@ public partial class MainWindow : Window
     {
         ThemeService.SaveAndApply(_config, colorHex);
         ConfigService.SaveGlobal(_config);
+
+        // 换肤瞬间的色块光晕反馈
+        if (!_animationsEnabled) return;
+        var color = (Color)ColorConverter.ConvertFromString(colorHex);
+        if (ChkEnableAnimations.Parent is FrameworkElement host)
+            UiAnimations.GlowExpand(host, color, 640);
     }
 
     private void ChkEnableAnimations_Click(object sender, RoutedEventArgs e)
@@ -2326,8 +2742,20 @@ public partial class MainWindow : Window
         _config.EnableAnimations = ChkEnableAnimations.IsChecked == true;
         _animationsEnabled = _config.EnableAnimations;
         Controls.PickaxeLoader.AnimationsEnabled = _animationsEnabled;
+        UiAnimations.Enabled = _animationsEnabled;
         ConfigService.SaveGlobal(_config);
         SetStatus(_animationsEnabled ? "界面动画已开启" : "界面动画已关闭");
+    }
+
+    private void ChkUseOnlineAvatar_Click(object sender, RoutedEventArgs e)
+    {
+        _config.UseOnlineAvatar = ChkUseOnlineAvatar.IsChecked == true;
+        ConfigService.SaveGlobal(_config);
+        SetStatus(_config.UseOnlineAvatar ? "已开启在线头像" : "已关闭在线头像，使用内置占位图");
+
+        // 立即刷新当前头像显示
+        var name = string.IsNullOrWhiteSpace(_session.Username) ? _config.LastUsername : _session.Username;
+        if (!string.IsNullOrWhiteSpace(name)) LoadAvatarAsync(name);
     }
 
     private void BtnSaveGlobalSettings_Click(object sender, RoutedEventArgs e)
@@ -2385,32 +2813,43 @@ public partial class MainWindow : Window
 
     private async void BtnDownloadJava_Click(object sender, RoutedEventArgs e)
     {
-        var r = MessageBox.Show("将自动下载并安装 Java 21 (Temurin) 到启动器目录，约 200MB。继续吗？",
+        // 按钮 Tag 指定大版本（8 / 17 / 21），默认 21
+        var major = 21;
+        if (sender is FrameworkElement fe && fe.Tag is string tag && int.TryParse(tag, out var m))
+            major = m;
+
+        var hint = major switch
+        {
+            8 => "（适用于 1.16.5 及以下）",
+            17 => "（适用于 1.18 ~ 1.20.4）",
+            _ => "（适用于 1.20.5 及以上）"
+        };
+        var r = MessageBox.Show($"将自动下载并安装 Java {major} {hint} (Temurin) 到启动器目录，约 180MB。继续吗？",
             "下载 Java", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (r != MessageBoxResult.Yes) return;
         try
         {
-            SetStatus("正在下载 Java 21...");
+            SetStatus($"正在下载 Java {major}...");
             SetBusy(true);
-            await JavaInstaller.InstallAsync((downloaded, total) =>
+            await JavaInstaller.InstallAsync(major, (downloaded, total) =>
             {
                 Dispatcher.Invoke(() =>
                 {
                     if (total > 0)
                     {
                         SetProgress(downloaded, total);
-                        SetStatus($"正在下载 Java：{downloaded / 1024 / 1024}MB / {total / 1024 / 1024}MB");
+                        SetStatus($"正在下载 Java {major}：{downloaded / 1024 / 1024}MB / {total / 1024 / 1024}MB");
                     }
                     else
                     {
                         SetBusy(true);
-                        SetStatus("正在下载 Java...");
+                        SetStatus($"正在下载 Java {major}...");
                     }
                 });
             });
-            TxtGlobalJavaPath.Text = JavaInstaller.DefaultJavaPath;
-            SetStatus("Java 21 安装完成");
-            MessageBox.Show("Java 21 安装完成，已自动填入 Java 路径。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            TxtGlobalJavaPath.Text = JavaInstaller.GetJavaPath(major);
+            SetStatus($"Java {major} 安装完成");
+            MessageBox.Show($"Java {major} 安装完成，已自动填入 Java 路径。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -2420,6 +2859,192 @@ public partial class MainWindow : Window
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    /// <summary>JVM 参数预设：选中后填入参数框，用户可再手动微调。</summary>
+    private void CmbJvmPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TxtJvmArgs == null) return;
+        var tag = (CmbJvmPreset.SelectedItem as ComboBoxItem)?.Tag as string ?? "none";
+        TxtJvmArgs.Text = tag switch
+        {
+            "g1" => "-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20",
+            "bigpack" => "-XX:+UseG1GC -XX:MaxGCPauseMillis=60 -XX:G1HeapRegionSize=8M -XX:+ParallelRefProcEnabled -XX:+AlwaysPreTouch",
+            "zgc" => "-XX:+UseZGC -XX:+ZGenerational -XX:ZCollectionInterval=5",
+            "low" => "-XX:+UseSerialGC -Xss1M -XX:MaxGCPauseMillis=100",
+            _ => ""
+        };
+    }
+
+    /// <summary>根据物理内存与该版本已装 Mod 数量给出内存建议值。</summary>
+    private void BtnSuggestMemory_Click(object sender, RoutedEventArgs e)
+    {
+        var totalMb = GetTotalPhysicalMemoryMb();
+        var modCount = 0;
+        try
+        {
+            var dir = _managingVersion != null ? ResolveManagingModsDir() : Path.Combine(_config.GamePath, "mods");
+            if (Directory.Exists(dir))
+                modCount = Directory.GetFiles(dir, "*.jar").Length;
+        }
+        catch { }
+
+        // 基础 2GB，每 40 个 Mod 加 1GB，上限为物理内存的一半且不超过 16GB
+        var suggest = 2048 + Math.Min(6, (modCount / 40)) * 1024;
+        var cap = (int)Math.Max(2048, Math.Min(16384, totalMb / 2));
+        suggest = Math.Min(suggest, cap);
+        suggest = (int)(Math.Round(suggest / 512.0) * 512);
+
+        SliderGlobalRam.Value = Math.Max(SliderGlobalRam.Minimum, Math.Min(SliderGlobalRam.Maximum, suggest));
+        _config.GlobalRamMb = (int)SliderGlobalRam.Value;
+        SaveGlobalConfig();
+        TxtGlobalMemoryInfo.Text = $"系统内存 {totalMb} MB，已装 {modCount} 个 Mod → 建议分配 {(int)SliderGlobalRam.Value} MB";
+        SetStatus($"已应用内存建议：{(int)SliderGlobalRam.Value} MB");
+    }
+
+    private static long GetTotalPhysicalMemoryMb()
+    {
+        try { return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024; }
+        catch { return 8192; }
+    }
+
+    private void ChkQuitAfterLaunch_Click(object sender, RoutedEventArgs e)
+    {
+        _config.QuitAfterLaunch = ChkQuitAfterLaunch.IsChecked == true;
+        SaveGlobalConfig();
+        SetStatus(_config.QuitAfterLaunch ? "将在游戏启动后自动退出启动器" : "游戏启动后保持启动器开启");
+    }
+
+    private void ChkOfflineMode_Click(object sender, RoutedEventArgs e)
+    {
+        _config.OfflineMode = ChkOfflineMode.IsChecked == true;
+        SaveGlobalConfig();
+        SetStatus(_config.OfflineMode
+            ? "已开启离线模式：将使用离线用户名启动，不连接微软服务器"
+            : "已关闭离线模式：使用微软账号登录");
+    }
+
+    /// <summary>测速：分别请求官方与 BMCLAPI 的版本清单，取更快的一个。</summary>
+    private async void BtnTestMirror_Click(object sender, RoutedEventArgs e)
+    {
+        TxtMirrorSpeed.Text = "正在测速…";
+        var official = await MeasureAsync("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+        var bmcl = await MeasureAsync("https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json");
+
+        string Show(long ms) => ms < 0 ? "超时" : ms + " ms";
+        TxtMirrorSpeed.Text = $"官方：{Show(official)}　BMCLAPI：{Show(bmcl)}";
+
+        var useBmcl = bmcl > 0 && (official < 0 || bmcl < official);
+        CmbDownloadSource.SelectedIndex = useBmcl ? 1 : 0;
+        _config.DownloadSource = useBmcl ? "bmclapi" : "official";
+        SaveGlobalConfig();
+        TxtMirrorSpeed.Text += useBmcl ? "　→ 已切换到 BMCLAPI 镜像" : "　→ 已选择官方源";
+        SetStatus("下载源测速完成");
+    }
+
+    private static async Task<long> MeasureAsync(string url)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            using var resp = await DownloadHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            sw.Stop();
+            return resp.IsSuccessStatusCode ? sw.ElapsedMilliseconds : -1;
+        }
+        catch { return -1; }
+    }
+
+    /// <summary>生成诊断报告 zip 并打开所在目录。</summary>
+    private void BtnBuildDiagnostic_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SetBusy(true);
+            var zip = DiagnosticsService.Build(_config.GamePath, _managingVersion);
+            SetBusy(false);
+            MessageBox.Show($"诊断报告已生成：\n{zip}\n\n反馈问题时直接附上这个文件即可（不含账号令牌）。",
+                "生成完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            OpenFolder(Path.GetDirectoryName(zip)!);
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false);
+            MessageBox.Show($"生成诊断报告失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnOpenGameLogs_Click(object sender, RoutedEventArgs e) =>
+        OpenFolder(Path.Combine(_config.GamePath, "logs"), createIfMissing: true);
+
+    /// <summary>打开实时日志查看器（优先版本隔离目录的 latest.log）。</summary>
+    private void BtnOpenLogViewer_Click(object sender, RoutedEventArgs e)
+    {
+        var candidates = new[]
+        {
+            !string.IsNullOrEmpty(_managingVersion)
+                ? Path.Combine(_config.GamePath, "versions", _managingVersion, "logs", "latest.log") : null,
+            Path.Combine(_config.GamePath, "logs", "latest.log")
+        };
+        var path = candidates.Where(p => p != null).Select(p => p!)
+            .FirstOrDefault(File.Exists) ?? candidates[1]!;
+
+        var win = new Dialogs.LogViewerWindow(path) { Owner = this };
+        win.Show();
+    }
+
+    private void BtnOpenSaves_Click(object sender, RoutedEventArgs e) =>
+        OpenFolder(Path.Combine(_config.GamePath, "saves"), createIfMissing: true);
+
+    private void BtnOpenScreenshots_Click(object sender, RoutedEventArgs e) =>
+        OpenFolder(Path.Combine(_config.GamePath, "screenshots"), createIfMissing: true);
+
+    /// <summary>把当前版本的 Mod 列表、内存、Java、JVM 参数导出为 Markdown 清单。</summary>
+    private void BtnExportVersionConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_managingVersion)) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "导出配置清单",
+            Filter = "Markdown|*.md|文本文件|*.txt",
+            FileName = $"SGCL-{_managingVersion}-配置清单.md"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"# SGCL 配置清单 — {_managingVersion}");
+            sb.AppendLine();
+            sb.AppendLine($"- 导出时间：{DateTime.Now:yyyy-MM-dd HH:mm}");
+            sb.AppendLine($"- 内存分配：{_config.GlobalRamMb} MB");
+            sb.AppendLine($"- Java 路径：{(_config.JavaPath is { Length: > 0 } j ? j : "自动探测")}");
+            sb.AppendLine($"- JVM 参数：{(_config.JvmArguments is { Length: > 0 } a ? a : "无")}");
+            sb.AppendLine($"- 游玩记录：{PlaytimeService.GetSummary(_managingVersion)}");
+            sb.AppendLine();
+            sb.AppendLine("## Mod 列表");
+            sb.AppendLine();
+
+            var modsDir = ResolveManagingModsDir();
+            if (Directory.Exists(modsDir))
+            {
+                foreach (var f in Directory.GetFiles(modsDir).OrderBy(Path.GetFileName))
+                {
+                    if (!f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) &&
+                        !f.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase)) continue;
+                    var disabled = f.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                    sb.AppendLine($"- [{(disabled ? " " : "x")}] {Path.GetFileName(f)}");
+                }
+            }
+            File.WriteAllText(dlg.FileName, sb.ToString(), System.Text.Encoding.UTF8);
+            SetStatus("配置清单已导出");
+            MessageBox.Show("配置清单已导出。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -2575,6 +3200,24 @@ public partial class MainWindow : Window
         {
             MessageBox.Show($"保存失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>在版本概览描述后追加游玩统计与推荐 Java 版本。</summary>
+    private void AppendPlaytimeToOverview(string version)
+    {
+        var extra = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(_versionConfig.Description))
+            extra.AppendLine(_versionConfig.Description);
+
+        var stat = PlaytimeService.GetSummary(version);
+        if (!string.IsNullOrWhiteSpace(stat)) extra.AppendLine(stat);
+
+        var recommend = JavaInstaller.RecommendMajor(version);
+        extra.Append($"推荐 Java {recommend}");
+        var installed = JavaInstaller.IsInstalledFor(recommend);
+        extra.Append(installed ? "（已安装）" : "（未安装，可在设置中下载）");
+
+        TxtVOverviewDesc.Text = extra.ToString().Trim();
     }
 
     private void BtnModifyDesc_Click(object sender, RoutedEventArgs e)
@@ -2763,6 +3406,38 @@ public partial class MainWindow : Window
         OpenFolder(dir, createIfMissing: true);
     }
 
+    /// <summary>检查目标路径所在磁盘剩余空间是否足够。</summary>
+    private static bool HasEnoughDiskSpace(string path, long requiredBytes)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
+            if (string.IsNullOrEmpty(root)) return true;
+            var drive = new DriveInfo(root);
+            return !drive.IsReady || drive.AvailableFreeSpace >= requiredBytes;
+        }
+        catch { return true; }
+    }
+
+    /// <summary>游戏运行中刷新状态栏：已运行时长与进程内存。</summary>
+    private void UpdateGameMonitor()
+    {
+        var p = _gameProcess;
+        if (p == null) return;
+        try
+        {
+            if (p.HasExited) return;
+            p.Refresh();
+            var elapsed = DateTime.Now - p.StartTime;
+            var span = elapsed.TotalHours >= 1
+                ? $"{(int)elapsed.TotalHours} 小时 {elapsed.Minutes} 分"
+                : $"{elapsed.Minutes} 分 {elapsed.Seconds} 秒";
+            var memMb = p.WorkingSet64 / 1024 / 1024;
+            SetStatus($"游戏运行中 · {span} · 内存 {memMb} MB");
+        }
+        catch { /* 进程刚退出或无权限读取时忽略 */ }
+    }
+
     /// <summary>打开文件夹，带容错提示（原来直接 Process.Start 出错会崩溃）。</summary>
     private void OpenFolder(string dir, bool createIfMissing = false)
     {
@@ -2802,18 +3477,70 @@ public partial class MainWindow : Window
                 .Where(f => f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
                          || f.EndsWith(".litemod", StringComparison.OrdinalIgnoreCase)
                          || f.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
+                .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // 先收集已启用模组提供的 id，用于判断“缺少前置”
+            var metas = new Dictionary<string, ModMeta?>(StringComparer.OrdinalIgnoreCase);
+            var providedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in files)
+            {
+                if (f.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+                {
+                    metas[f] = null;
+                    continue;
+                }
+                var meta = ModAnalyzer.TryRead(f);
+                metas[f] = meta;
+                if (!string.IsNullOrWhiteSpace(meta?.Id)) providedIds.Add(meta!.Id!);
+            }
+
+            // 同名主干出现多次即视为重复
+            var duplicateKeys = files
+                .GroupBy(f => ModAnalyzer.NormalizeBaseName(Path.GetFileName(f)), StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             foreach (var f in files)
             {
                 var info = new FileInfo(f);
+                var disabled = info.Name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                var notes = new List<string>();
+
+                if (disabled)
+                {
+                    notes.Add("已禁用");
+                }
+                else
+                {
+                    if (duplicateKeys.Contains(ModAnalyzer.NormalizeBaseName(info.Name)))
+                        notes.Add("重复");
+
+                    var meta = metas[f];
+                    if (meta != null)
+                    {
+                        var missing = meta.Required
+                            .Where(id => !providedIds.Contains(id))
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .ToList();
+                        if (missing.Count > 0)
+                            notes.Add("可能缺少前置：" + string.Join("、", missing.Take(3)));
+                    }
+                }
+
                 LstVersionMods.Items.Add(new ModFileInfo
                 {
                     Name = info.Name,
+                    FullPath = f,
+                    IsEnabled = !disabled,
                     Size = info.Length < 1024 * 1024
                         ? $"{info.Length / 1024.0:F1} KB"
-                        : $"{info.Length / 1024.0 / 1024.0:F1} MB"
+                        : $"{info.Length / 1024.0 / 1024.0:F1} MB",
+                    Note = string.Join(" · ", notes)
                 });
             }
+
             if (LstVersionMods.Items.Count == 0)
                 LstVersionMods.Items.Add(new ModFileInfo { Name = "尚未安装 Mod", Size = "点击上方「从文件安装」添加模组" });
         }
@@ -2822,6 +3549,46 @@ public partial class MainWindow : Window
             MessageBox.Show($"读取 Mod 列表失败：{ex.Message}", "错误",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>切换启用/禁用：通过把文件名在 .jar 与 .jar.disabled 之间重命名实现，不移动文件。</summary>
+    private void ToggleSelectedMod()
+    {
+        if (LstVersionMods.SelectedItem is not ModFileInfo mod || string.IsNullOrEmpty(mod.FullPath))
+        {
+            MessageBox.Show("请先在列表中选择一个 Mod。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            string target;
+            if (mod.FullPath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+                target = mod.FullPath[..^".disabled".Length];
+            else
+                target = mod.FullPath + ".disabled";
+
+            if (File.Exists(target))
+            {
+                MessageBox.Show("目标文件名已存在，请先处理重复的 Mod。", "无法切换",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            File.Move(mod.FullPath, target);
+            var enabled = !target.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+            SetStatus($"{Path.GetFileName(target)} 已{(enabled ? "启用" : "禁用")}");
+            LoadVersionMods();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"切换失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnToggleVersionMod_Click(object sender, RoutedEventArgs e) => ToggleSelectedMod();
+
+    private void LstVersionMods_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (LstVersionMods.SelectedItem is ModFileInfo) ToggleSelectedMod();
     }
 
     private async void BtnInstallModFile_Click(object sender, RoutedEventArgs e)

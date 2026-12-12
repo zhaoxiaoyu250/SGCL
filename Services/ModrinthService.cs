@@ -143,4 +143,67 @@ public static class ModrinthService
         el.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String
             ? p.GetString() ?? ""
             : "";
+
+    /// <summary>可更新的 Mod：本地文件名 → 新版本信息。</summary>
+    public sealed record ModUpdate(string LocalFile, string ProjectId, string NewVersion, string FileName, string DownloadUrl, string NewSha1);
+
+    /// <summary>
+    /// 批量检查 Mod 更新：用本地文件的 SHA-1 调用 Modrinth 的 version_files/update，
+    /// 返回有新版本的条目。只读取哈希，不上传文件内容。
+    /// </summary>
+    public static async Task<List<ModUpdate>> CheckUpdatesAsync(
+        IEnumerable<(string FilePath, string Sha1)> localFiles,
+        string gameVersion,
+        CancellationToken ct = default)
+    {
+        var map = localFiles.Where(f => !string.IsNullOrWhiteSpace(f.Sha1)).ToList();
+        if (map.Count == 0) return new List<ModUpdate>();
+
+        var body = new
+        {
+            hashes = map.Select(m => m.Sha1.ToLowerInvariant()).ToArray(),
+            algorithm = "sha1",
+            loaders = new[] { "fabric", "forge", "neoforge", "quilt" },
+            game_versions = string.IsNullOrWhiteSpace(gameVersion) ? Array.Empty<string>() : new[] { gameVersion }
+        };
+
+        using var content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+        using var resp = await Http.PostAsync($"{BaseUrl}/version_files/update", content, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+
+        var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json);
+        var byHash = map.ToDictionary(m => m.Sha1.ToLowerInvariant(), m => m.FilePath);
+
+        var result = new List<ModUpdate>();
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return result;
+
+        foreach (var prop in doc.RootElement.EnumerateObject())
+        {
+            if (!byHash.TryGetValue(prop.Name.ToLowerInvariant(), out var localPath)) continue;
+            var v = prop.Value;
+            if (v.ValueKind != JsonValueKind.Object) continue;
+
+            var versionNumber = GetString(v, "version_number");
+            var projectId = GetString(v, "project_id");
+
+            string fileName = "", url = "", sha1 = "";
+            if (v.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array &&
+                files.GetArrayLength() > 0)
+            {
+                // 优先选主文件
+                var primary = files.EnumerateArray().FirstOrDefault(f =>
+                    f.TryGetProperty("primary", out var p) && p.ValueKind == JsonValueKind.True);
+                if (primary.ValueKind != JsonValueKind.Object) primary = files[0];
+
+                fileName = GetString(primary, "filename");
+                url = GetString(primary, "url");
+                if (primary.TryGetProperty("hashes", out var hs)) sha1 = GetString(hs, "sha1");
+            }
+
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            result.Add(new ModUpdate(localPath, projectId, versionNumber, fileName, url, sha1));
+        }
+        return result;
+    }
 }

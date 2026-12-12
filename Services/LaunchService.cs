@@ -3,9 +3,11 @@ using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.Auth.Microsoft;
+using CmlLib.Core.Auth.Microsoft.Sessions;
 using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Installers;
 using CmlLib.Core.ModLoaders.FabricMC;
@@ -15,6 +17,7 @@ using CmlLib.Core.VersionLoader;
 using CmlLib.Core.VersionMetadata;
 using Microsoft.Win32;
 using ShiningGlowCraftLauncher.Models;
+using XboxAuthNet.Game.Accounts;
 using XboxAuthNet.OAuth;
 
 namespace ShiningGlowCraftLauncher.Services;
@@ -25,8 +28,8 @@ namespace ShiningGlowCraftLauncher.Services;
 /// </summary>
 public sealed class LaunchService : IDisposable
 {
-    private const int MaxThreadsHardLimit = 128;
-    private const int DefaultThreads = 64;
+    private const int MaxThreadsHardLimit = 32;
+    private const int DefaultThreads = 8;
     private const int InstallerMaxChecker = 4;
     private const int InstallerBoundedCapacity = 100;
     private const int MaxInheritDepth = 4;
@@ -307,13 +310,40 @@ public sealed class LaunchService : IDisposable
             option.JavaPath = javaPath;
         if (!string.IsNullOrWhiteSpace(extraJvmArguments))
         {
-            // 按空格拆分并去掉空项，支持 -Xmx2G 这类写法
-            option.ExtraJvmArguments = extraJvmArguments
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            // 支持引号包裹的含空格参数（如 -Dfoo="a b"），不再按空格裸拆
+            option.ExtraJvmArguments = SplitCommandLine(extraJvmArguments)
                 .Select(token => new MArgument(token))
                 .ToArray();
         }
         return option;
+    }
+
+    /// <summary>按 Windows 命令行引号规则拆分参数：双引号内的空格不作为分隔符。</summary>
+    internal static IEnumerable<string> SplitCommandLine(string input)
+    {
+        var list = new List<string>();
+        var sb = new StringBuilder();
+        var inQuote = false;
+        foreach (var ch in input)
+        {
+            if (ch == '"')
+            {
+                inQuote = !inQuote;
+                continue;
+            }
+            if (char.IsWhiteSpace(ch) && !inQuote)
+            {
+                if (sb.Length > 0)
+                {
+                    list.Add(sb.ToString());
+                    sb.Clear();
+                }
+                continue;
+            }
+            sb.Append(ch);
+        }
+        if (sb.Length > 0) list.Add(sb.ToString());
+        return list;
     }
 
     public async Task<Process?> LaunchAsync(string version, MLaunchOption option, bool installIfNeeded = true)
@@ -454,8 +484,24 @@ public sealed class LaunchService : IDisposable
 
     private JELoginHandler EnsureMsHandler() =>
         _msHandler ??= new JELoginHandlerBuilder()
-            .WithAccountManager(ConfigService.AccountStorePath)
+            .WithAccountManager(CreateProtectedAccountManager())
             .Build();
+
+    /// <summary>
+    /// 用 DPAPI 加密的存储构建账号管理器：令牌落盘为密文，只有当前 Windows 用户能解密。
+    /// 序列化仍交给 CmlLib，避免在文件外再套一层导致读写冲突。
+    /// </summary>
+    private static JsonXboxGameAccountManager CreateProtectedAccountManager()
+    {
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
+        return new JsonXboxGameAccountManager(
+            new DpapiTokenStorage(ConfigService.AccountStorePath),
+            JEGameAccount.FromSessionStorage,
+            options);
+    }
 
     /// <summary>检测系统是否安装了 WebView2 运行时（微软登录窗口依赖）。</summary>
     public static bool IsWebView2RuntimeInstalled()
@@ -509,7 +555,11 @@ public sealed class LaunchService : IDisposable
         return await EnsureMsHandler().AuthenticateInteractively();
     }
 
-    /// <summary>清除本地微软账号缓存（用于登录异常时重来）。</summary>
+    /// <summary>
+    /// 清除本地微软账号缓存（用于登录异常时重来）。
+    /// 先调用库的 Signout 让令牌失效，再删除本地密文文件；删除失败会抛出，
+    /// 以便界面明确告知用户“未能清除本地凭据”，而不是静默留下令牌。
+    /// </summary>
     public async Task ClearMicrosoftAccountAsync()
     {
         try
@@ -519,14 +569,29 @@ public sealed class LaunchService : IDisposable
         }
         catch { /* 缓存已损坏时忽略 */ }
 
-        try
-        {
-            if (File.Exists(ConfigService.AccountStorePath))
-                File.Delete(ConfigService.AccountStorePath);
-        }
-        catch { /* 文件被占用时忽略，下次登录仍会覆盖 */ }
-
         _msHandler = null;
+        TryDeleteTokenFile();
+    }
+
+    private static void TryDeleteTokenFile()
+    {
+        var path = ConfigService.AccountStorePath;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                if (!File.Exists(path)) return;
+                File.Delete(path);
+                return;
+            }
+            catch
+            {
+                Thread.Sleep(120);
+            }
+        }
+
+        if (File.Exists(path))
+            throw new IOException("未能删除本地登录凭据文件，可能被其他进程占用。请关闭启动器后手动删除：" + path);
     }
 
     /// <summary>把登录异常翻译成用户能看懂的中文排查建议。</summary>

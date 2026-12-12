@@ -32,6 +32,9 @@ public static class JavaLocator
         }
 
         Add(JavaInstaller.DefaultJavaPath);
+        // 自动下载的 Java 8 / 17 / 21 均在用户数据目录下
+        Add(JavaInstaller.GetJavaPath(17));
+        Add(JavaInstaller.GetJavaPath(8));
         // 新版本 Java 安装在用户数据目录
         Add(Path.Combine(ConfigService.UserDataDir, "Java21", "bin", "java.exe"));
         // 兼容旧版本安装在程序目录下的 Java21
