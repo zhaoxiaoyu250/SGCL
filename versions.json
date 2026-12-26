@@ -1,0 +1,103 @@
+{
+  "latest": "1.0.4",
+  "releases": [
+    {
+      "version": "1.0.4",
+      "date": "2026-12-26",
+      "platforms": {
+        "windows": {
+          "url": "https://sgcl.pages.dev/downloads/SGCL-Setup-1.0.4.exe",
+          "size": 93948446,
+          "sha256": "3F8431546E0925DADB3EAFE8C5105E18C2223F8BE9B5D9F6E56F16C66AD8CFE9",
+          "note": "Windows 安装版（64 位操作系统），安装包自包含 .NET 8 运行时"
+        },
+        "macos": { "status": "soon", "note": "跨平台版本移植中，敬请期待" },
+        "linux": { "status": "soon", "note": "跨平台版本移植中，敬请期待" }
+      },
+      "notes": [
+        "皮肤与披风页重做：内置史蒂夫、艾利克斯等经典皮肤，支持本地导入与软件内皮肤库",
+        "侧边栏改版：纯图标导航、齿轮设置按钮、头像直达皮肤页",
+        "镐子加载动画优化为采矿摆动",
+        "下载体验与界面细节打磨"
+      ]
+    },
+    {
+      "version": "1.0.3",
+      "date": "2026-12-12",
+      "platforms": {
+        "windows": {
+          "url": "https://github.com/zhaoxiaoyu250/SGCL/releases/download/v1.0.3/SGCL-Setup-1.0.3.exe",
+          "size": 93809703,
+          "sha256": "5C81F16B07543D1EE7B131CFA3C0F8D0B4676BF84EB729731EEC1E41E174ADB5",
+          "note": "Windows 安装版（64 位操作系统），安装包自包含 .NET 8 运行时"
+        },
+        "macos": { "status": "soon", "note": "跨平台版本移植中，敬请期待" },
+        "linux": { "status": "soon", "note": "跨平台版本移植中，敬请期待" }
+      },
+      "notes": [
+        "新增「资源包排序」：启用/禁用与上下调整优先级，只改写 options.txt 的 resourcePacks 一行",
+        "新增「服务器列表」：内置 Minecraft Server List Ping，显示在线状态、人数、延迟与版本，30 秒自动刷新",
+        "新增「版本动态」：读取 Mojang 官方版本清单，展示最新正式版与快照",
+        "Mod 页新增「检查更新」：按本地文件 SHA-1 查询 Modrinth，校验哈希后替换，旧文件自动备份",
+        "新增崩溃诊断：自动分析 latest.log 与 crash-reports，给出 Java 版本、内存、Mod 冲突等原因与建议",
+        "新增实时日志查看器：自动刷新、关键词过滤、ERROR 计数、一键另存",
+        "新增整合包导入逐文件哈希校验、一键诊断报告、镜像测速、多版本 Java 下载与 JVM 参数预设",
+        "新增游玩时长统计、离线模式、命令行/URL 启动、便携模式、启动后自动退出",
+        "安全加固：更新包强制 SHA-256 校验、仅接受 https 更新源、账号令牌改用 Windows DPAPI 加密",
+        "安装包改为自包含发布，无需另外安装 .NET，卸载入口不再依赖系统运行时"
+      ]
+    },
+    {
+      "version": "1.0.2",
+      "date": "2026-12-06",
+      "platforms": {
+        "windows": {
+          "url": "downloads/SGCL-Setup-1.0.2.exe",
+          "size": 4025497,
+          "sha256": "2BB29A718A9C2A7AD12558130736C83DA8A1A886E2052CE847C0E4BF4A3A835D",
+          "note": "Windows 安装版（64 位操作系统），安装包自包含 .NET 8 运行时"
+        },
+        "macos": { "status": "soon", "note": "跨平台版本移植中，敬请期待" },
+        "linux": { "status": "soon", "note": "跨平台版本移植中，敬请期待" }
+      },
+      "notes": [
+        "安装器改为请求管理员权限（PrivilegesRequired=admin）：默认安装到 Program Files (x86)\\SGCL，卸载信息写入 HKLM，修复此前实际装入用户目录、与页面文案不符的问题",
+        "按版本号铁律递增发版，1.0.1 原始安装包完整保留、仍可下载",
+        "官网：修复更新日志页被 CSP 拦截、手机平台误判高亮、内联样式失效等问题；截图与头像压缩为 WebP/JPEG"
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-12-04",
+      "platforms": {
+        "windows": {
+          "url": "downloads/SGCL-Setup-1.0.1.exe",
+          "size": 4025808,
+          "sha256": "EDEF567E9D19A4BD787D8D2130BC6BE431FADB2B343B3BD4FE6C1837C0D78EAA",
+          "note": "Windows 安装版（64 位操作系统），安装包自包含 .NET 8 运行时"
+        },
+        "macos": { "status": "soon", "note": "跨平台版本移植中，敬请期待" },
+        "linux": { "status": "soon", "note": "跨平台版本移植中，敬请期待" }
+      },
+      "notes": [
+        "配置与账号缓存迁移到 %APPDATA%\\SGCL，启动器不再写入安装目录",
+        "安装目录改为 Program Files (x86)\\SGCL，卸载程序随包自带",
+        "主程序改为普通权限运行（asInvoker），不再每次启动弹出 UAC",
+        "官网新增多平台下载卡片，自动识别当前系统并置顶醒目",
+        "修正下载页对安装包位数的描述与运行时依赖说明"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-02",
+      "platforms": {
+        "windows": {
+          "note": "首个公开版本（已停止分发，请使用最新版本）"
+        }
+      },
+      "notes": [
+        "首个公开版本：账号管理、Modrinth 集成、Mod 管理、Java 自动下载、崩溃分析"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用教程 · SGCL</title>
+<meta name="description" content="SGCL 使用教程：准备 Java、设置游戏目录、下载版本、安装加载器与 Mod，以及常见启动问题。含 Java 版本对照表。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#2B2B2B">
+<link rel="canonical" href="https://sgcl.pages.dev/guide">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="assets/icon.png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SGCL - Shining Glow Craft Launcher">
+<meta property="og:title" content="使用教程 · SGCL">
+<meta property="og:description" content="SGCL 使用教程：准备 Java、设置游戏目录、下载版本、安装加载器与 Mod，以及常见启动问题。">
+<meta property="og:url" content="https://sgcl.pages.dev/guide">
+<meta property="og:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="使用教程 · SGCL">
+<meta name="twitter:description" content="SGCL 使用教程：准备 Java、设置游戏目录、下载版本与常见问题。">
+<meta name="twitter:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container bar">
+    <a class="brand" href="/">
+      <img src="assets/icon.png" alt="SGCL 图标" width="30" height="30">
+      <span class="brand-text"><b>SGCL</b><small>Shining Glow Craft Launcher</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide" class="active" aria-current="page">使用教程</a>
+      <a href="/more">更多</a>
+    </nav>
+    <a class="btn btn-nav" href="/download">立即下载</a>
+  </div>
+</header>
+
+<main class="container page-in">
+  <div class="page-head">
+    <span class="kicker">Guide</span>
+    <h1>使用教程</h1>
+    <p>第一次使用按顺序完成四步；下面的游戏建议可以避免大多数启动失败与 Mod 冲突。</p>
+  </div>
+
+  <section class="block">
+    <h2>软件使用</h2>
+    <div class="two-col">
+      <article class="step">
+        <div class="n">STEP 01</div>
+        <h3>准备 Java 21</h3>
+        <p>启动器可一键下载并配置 Java 21。1.20.5 及以上版本建议使用 Java 21 运行。</p>
+        <span class="path">设置 → 启动设置 → 下载 Java 21</span>
+      </article>
+      <article class="step">
+        <div class="n">STEP 02</div>
+        <h3>选择游戏目录</h3>
+        <p>默认优先选择容量较大的非系统盘，避免占用 C 盘空间，也可以指定已有的 .minecraft。</p>
+        <span class="path">设置 → 启动设置 → 游戏路径</span>
+      </article>
+      <article class="step">
+        <div class="n">STEP 03</div>
+        <h3>下载游戏版本</h3>
+        <p>在下载页按正式版 / 快照版 / 远古版筛选，点击「下载此版本」并可同时选择加载器。</p>
+        <span class="path">下载 → 原版游戏</span>
+      </article>
+      <article class="step">
+        <div class="n">STEP 04</div>
+        <h3>输入玩家名并启动</h3>
+        <p>离线模式输入玩家名即可。文件齐全时会跳过重复下载，直接进入游戏。</p>
+        <span class="path">启动 → 启动游戏</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Java 版本对照表</h2>
+    <p class="dl-sub">不同 Minecraft 版本需要的 Java 版本不同，选错会导致启动失败。启动器内也可一键下载对应 Java。</p>
+    <dl class="req req--2col">
+      <dt class="req-head">Minecraft 版本</dt><dd class="req-head">推荐 Java</dd>
+      <dt>1.20.5 及以上</dt><dd><b>Java 21</b>（<a href="https://adoptium.net/temurin/releases/?version=21" target="_blank" rel="noopener noreferrer">Adoptium 下载 ↗</a>）</dd>
+      <dt>1.17 – 1.20.4</dt><dd>Java 17（<a href="https://adoptium.net/temurin/releases/?version=17" target="_blank" rel="noopener noreferrer">Adoptium 下载 ↗</a>）</dd>
+      <dt>1.16 及更早</dt><dd>Java 8 / 16</dd>
+    </dl>
+    <p class="note">如果你不确定该装哪个，直接在启动器的「设置 → 启动设置」里点「下载 Java 21」，启动器会按所选版本自动匹配。</p>
+  </section>
+
+  <section class="block">
+    <h2>界面参考</h2>
+    <div class="shots">
+      <figure>
+        <picture>
+          <img src="assets/shots/settings.png" alt="设置页真实截图" width="1160" height="760" loading="lazy">
+        </picture>
+        <figcaption>设置页：路径、Java 与下载源</figcaption>
+      </figure>
+      <figure>
+        <picture>
+          <img src="assets/shots/download.png" alt="下载页真实截图：分类与版本列表" width="1160" height="760" loading="lazy">
+        </picture>
+        <figcaption>下载页：分类导航与版本列表</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>游戏建议</h2>
+    <div class="two-col">
+      <article class="step">
+        <div class="n">TIPS 01</div>
+        <h3>开启版本隔离</h3>
+        <p>每个版本单独保存 mods、存档与配置，换版本时不会互相污染。</p>
+      </article>
+      <article class="step">
+        <div class="n">TIPS 02</div>
+        <h3>内存不要开太满</h3>
+        <p>建议分配物理内存的 40%–60%。内存过小会频繁 GC，过大反而拖慢启动。</p>
+      </article>
+      <article class="step">
+        <div class="n">TIPS 03</div>
+        <h3>加载器与版本匹配</h3>
+        <p>Forge / NeoForge 只装到对应游戏版本，Modrinth 下载会按目标版本与加载器排序。</p>
+      </article>
+      <article class="step">
+        <div class="n">TIPS 04</div>
+        <h3>闪退先看退出码</h3>
+        <p>启动后短时间内退出会提示退出码，常见原因是 Java 不匹配、内存异常或 Mod 冲突。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block faq">
+    <h2>常见问题</h2>
+    <details>
+      <summary>点击启动后没有反应</summary>
+      <p>先看底部状态栏提示。若是下载卡住，可在设置里切换下载源为 BMCLAPI；若是 Java 报错，检查 Java 路径是否为 17 或 21。</p>
+    </details>
+    <details>
+      <summary>下载版本时提示加载器安装失败</summary>
+      <p>加载器安装会依次尝试官方与多个镜像源。网络受限时请稍后重试，或先在设置中切换下载源。</p>
+    </details>
+    <details>
+      <summary>加了 Mod 之后游戏崩溃</summary>
+      <p>确认 Mod 与游戏版本、加载器一致；建议开启版本隔离，逐个禁用 Mod 以定位冲突项。</p>
+    </details>
+    <details>
+      <summary>能装在别的盘吗</summary>
+      <p>可以。安装向导允许选择任意磁盘安装，游戏目录也可以在设置中指向任意位置。</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>SGCL · Shining Glow Craft Launcher</span>
+    <span class="foot-links">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more">更多</a>
+      <a href="/changelog">更新日志</a>
+      <a href="/legal">法律信息</a>
+      <a href="/privacy">隐私政策</a>
+    </span>
+    <span>独立项目，与 Mojang / Microsoft 无关</span>
+  </div>
+</footer>
+
+</body>
+</html>

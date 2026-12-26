@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载 · SGCL</title>
+<meta name="description" content="下载 SGCL v1.0.4：自动识别你的系统并置顶醒目下载项。当前发布 Windows 安装版（需 64 位操作系统），macOS / Linux 版本开发中，附 SHA-256 校验值。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#2B2B2B">
+<link rel="canonical" href="https://sgcl.pages.dev/download">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="assets/icon.png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SGCL - Shining Glow Craft Launcher">
+<meta property="og:title" content="下载 · SGCL">
+<meta property="og:description" content="下载 SGCL v1.0.3：自动识别你的系统并置顶醒目下载项。当前发布 Windows 安装版，macOS / Linux 开发中。">
+<meta property="og:url" content="https://sgcl.pages.dev/download">
+<meta property="og:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="下载 · SGCL">
+<meta name="twitter:description" content="下载 SGCL v1.0.3：自动识别你的系统并置顶醒目下载项。">
+<meta name="twitter:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<script src="assets/site.js" defer></script>
+<script src="assets/download.js" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container bar">
+    <a class="brand" href="/">
+      <img src="assets/icon.png" alt="SGCL 图标" width="30" height="30">
+      <span class="brand-text"><b>SGCL</b><small>Shining Glow Craft Launcher</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/">主页</a>
+      <a href="/download" class="active" aria-current="page">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more">更多</a>
+    </nav>
+    <a class="btn btn-nav" href="/download">立即下载</a>
+  </div>
+</header>
+
+<main class="container page-in">
+  <div class="page-head">
+    <span class="kicker">Download</span>
+    <h1>下载 SGCL</h1>
+    <p>选择你的系统。页面会自动识别当前操作系统，把对应下载项放到最前面并高亮显示。</p>
+  </div>
+
+  <section class="platforms" id="platformCards" aria-label="按平台下载">
+    <!-- Windows -->
+    <div class="platform-card" data-platform="windows">
+      <div class="plat-head">
+        <span class="plat-os" aria-hidden="true"><img src="assets/os-windows.svg" alt="" width="26" height="26"></span>
+        <div><h3>Windows</h3><p>10 / 11 · 64 位</p></div>
+        <span class="plat-current" hidden>当前系统</span>
+      </div>
+      <ul class="plat-specs">
+        <li>安装版（向导可选安装目录）</li>
+        <li>约 89.6 MB · 内置 .NET 8 运行时，无需另装</li>
+        <li>含卸载程序与许可条款</li>
+      </ul>
+      <a class="btn btn-primary btn-lg" id="mainDownloadBtn" href="https://sgcl.pages.dev/downloads/SGCL-Setup-1.0.4.exe" download>下载 SGCL v1.0.4</a>
+      <p class="note">主通道：<a href="https://sgcl.pages.dev/downloads/SGCL-Setup-1.0.4.exe">本站直连 ↗</a> · 备选：<a href="https://github.com/zhaoxiaoyu250/SGCL/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a> · 包体约 90 MB，建议使用支持断点续传的下载工具 · 源码仓库：<a href="https://github.com/zhaoxiaoyu250/SGCL" target="_blank" rel="noopener noreferrer">github.com/zhaoxiaoyu250/SGCL ↗</a>（MIT License）</p>
+    </div>
+
+    <!-- macOS -->
+    <div class="platform-card" data-platform="mac">
+      <div class="plat-head">
+        <span class="plat-os" aria-hidden="true"><img src="assets/os-macos.svg" alt="" width="26" height="26"></span>
+        <div><h3>macOS</h3><p>Apple Silicon / Intel</p></div>
+        <span class="plat-current" hidden>当前系统</span>
+      </div>
+      <span class="badge badge-soon">开发中</span>
+      <p class="plat-note">SGCL 当前界面基于 WPF（仅 Windows），macOS 版本正在移植到跨平台 UI 框架，敬请期待。</p>
+      <span class="btn btn-disabled">即将发布</span>
+    </div>
+
+    <!-- Linux -->
+    <div class="platform-card" data-platform="linux">
+      <div class="plat-head">
+        <span class="plat-os" aria-hidden="true"><img src="assets/os-linux.svg" alt="" width="26" height="26"></span>
+        <div><h3>Linux</h3><p>x64 主流发行版</p></div>
+        <span class="plat-current" hidden>当前系统</span>
+      </div>
+      <span class="badge badge-soon">开发中</span>
+      <p class="plat-note">SGCL 当前界面基于 WPF（仅 Windows），Linux 版本正在移植到跨平台 UI 框架，敬请期待。</p>
+      <span class="btn btn-disabled">即将发布</span>
+    </div>
+  </section>
+
+  <p class="note" id="platformNote"></p>
+
+  <section class="block">
+    <h2>v1.0.3 新特性</h2>
+    <ul class="feature-list">
+      <li><b>资源包排序</b>：启用 / 禁用、上下调整优先级，只改写 <code>options.txt</code> 的 resourcePacks 一行，不动其他设置</li>
+      <li><b>服务器列表</b>：内置 Minecraft 服务器状态查询，显示在线状态、人数、延迟与版本，30 秒自动刷新</li>
+      <li><b>版本动态</b>：直接读取 Mojang 官方版本清单，最新正式版与快照一目了然</li>
+      <li><b>Mod 批量更新</b>：按本地文件 SHA-1 查询 Modrinth，校验哈希后替换，旧文件自动备份到 mods\backup</li>
+      <li><b>崩溃诊断</b>：自动分析日志与 crash-reports，给出 Java 版本、内存不足、Mod 冲突等具体原因和建议</li>
+      <li><b>实时日志查看器</b>：自动刷新、关键词过滤、ERROR 计数、一键另存</li>
+      <li><b>整合包一键导入</b>：逐文件哈希校验，导入前预览将新建的版本与下载量</li>
+      <li><b>体验增强</b>：多版本 Java 下载、JVM 参数预设、智能内存建议、游玩时长统计、离线模式、命令行 / URL 启动、便携模式、启动后自动退出</li>
+      <li><b>安全加固</b>：更新包强制 SHA-256 校验、更新源仅允许 https、账号令牌改用 Windows DPAPI 加密</li>
+      <li><b>安装更省事</b>：安装包自包含 .NET 8 运行时，无需另行安装；卸载入口不再依赖系统运行时</li>
+    </ul>
+    <p class="note">完整变更见 <a href="/changelog">更新日志</a>。1.0.2 / 1.0.1 安装包继续保留可下载。</p>
+  </section>
+
+  <section class="block">
+    <h2>文件校验（SHA-256）</h2>
+    <p class="dl-file hash-line" id="fileHash">SGCL-Setup-1.0.4.exe · 93,948,446 字节（约 89.6 MB） · SHA-256 3F8431546E0925DADB3EAFE8C5105E18C2223F8BE9B5D9F6E56F16C66AD8CFE9</p>
+    <p class="note">下载后可在命令行执行 <b>certutil -hashfile SGCL-Setup-1.0.4.exe SHA256</b>，结果与本页一致说明文件完整、未被篡改。</p>
+  </section>
+
+  <section class="block">
+    <h2>代码签名（Code signing policy）</h2>
+    <p>SGCL 已申请 <a href="https://signpath.org" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> 的免费代码签名服务。申请通过后，Windows 安装包将由 <a href="https://signpath.io" target="_blank" rel="noopener noreferrer">SignPath.io</a> 签名、证书由 SignPath Foundation 签发，把安装包与公开仓库的源码构建相关联，可验证来源完整、未被篡改。</p>
+    <p class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation. 完整策略见仓库的 <a href="https://github.com/zhaoxiaoyu250/SGCL/blob/main/docs/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener noreferrer">CODE_SIGNING_POLICY.md ↗</a>。</p>
+  </section>
+
+  <section class="block">
+    <h2>安装说明</h2>
+    <ol class="steps-list">
+      <li>下载 <b>SGCL-Setup-1.0.4.exe</b> 并双击运行。</li>
+      <li>阅读并同意许可条款，然后选择安装目录（默认 <b>Program Files (x86)\SGCL</b>，可改为其他磁盘）。</li>
+      <li>点击「安装」等待完成，可在结束页直接启动 SGCL。</li>
+      <li>首次使用按「使用教程」准备 Java 21 与游戏目录。</li>
+    </ol>
+    <p class="note"><b>提示：</b>安装包为自包含发布，已内置 .NET 8 运行时，<b>无需单独安装 .NET</b>。配置与游戏文件保存在你选择的目录，卸载软件不会删除游戏存档。</p>
+  </section>
+
+  <section class="block">
+    <h2>运行环境</h2>
+    <dl class="req">
+      <dt>操作系统</dt><dd>Windows 10 / 11（需 64 位操作系统）</dd>
+      <dt>运行库</dt><dd>无需单独安装（安装包已自包含 .NET 8 运行时）</dd>
+      <dt>内存</dt><dd>建议 4 GB 以上</dd>
+      <dt>磁盘</dt><dd>程序文件约 300 MB（含内置运行时），游戏本体另计</dd>
+      <dt>网络</dt><dd>下载游戏文件与资源时需要联网</dd>
+      <dt>Java</dt><dd>启动器可一键下载并配置 Java（1.20.5+ 用 Java 21）</dd>
+    </dl>
+  </section>
+
+  <section class="block">
+    <h2>其他下载</h2>
+    <dl class="req">
+      <dt>Java 21</dt><dd><a href="https://adoptium.net/temurin/releases/?version=21" target="_blank" rel="noopener noreferrer">Adoptium Temurin 官方下载 ↗</a></dd>
+      <dt>.NET 8 SDK</dt><dd>仅从源码构建时需要，<a href="https://dotnet.microsoft.com/download/dotnet/8.0" target="_blank" rel="noopener noreferrer">微软官方下载 ↗</a>（普通用户无需安装）</dd>
+      <dt>历史版本</dt><dd>见 <a href="/changelog">更新日志</a>，或通过「更多」页联系作者</dd>
+    </dl>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>SGCL · Shining Glow Craft Launcher</span>
+    <span class="foot-links">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more">更多</a>
+      <a href="/changelog">更新日志</a>
+      <a href="/legal">法律信息</a>
+      <a href="/privacy">隐私政策</a>
+    </span>
+    <span>独立项目，与 Mojang / Microsoft 无关</span>
+  </div>
+</footer>
+
+</body>
+</html>

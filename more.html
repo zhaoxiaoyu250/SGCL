@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更多 · SGCL</title>
+<meta name="description" content="SGCL 更多页面：鸣谢作者 @曙光鸽鸽、跳转主页、关于与技术致谢。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#2B2B2B">
+<link rel="canonical" href="https://sgcl.pages.dev/more">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="assets/icon.png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SGCL - Shining Glow Craft Launcher">
+<meta property="og:title" content="更多 · SGCL">
+<meta property="og:description" content="SGCL 更多页面：鸣谢作者、跳转主页、关于与技术致谢。">
+<meta property="og:url" content="https://sgcl.pages.dev/more">
+<meta property="og:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="更多 · SGCL">
+<meta name="twitter:description" content="SGCL 更多页面：鸣谢作者、跳转主页与技术致谢。">
+<meta name="twitter:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container bar">
+    <a class="brand" href="/">
+      <img src="assets/icon.png" alt="SGCL 图标" width="30" height="30">
+      <span class="brand-text"><b>SGCL</b><small>Shining Glow Craft Launcher</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more" class="active" aria-current="page">更多</a>
+    </nav>
+    <a class="btn btn-nav" href="/download">立即下载</a>
+  </div>
+</header>
+
+<main class="container page-in">
+  <div class="page-head">
+    <span class="kicker">More</span>
+    <h1>更多</h1>
+    <p>鸣谢、作者主页跳转与项目说明。</p>
+  </div>
+
+  <section class="credit" id="credits">
+    <div class="person">
+      <picture>
+        <source srcset="assets/shuguang-152.jpg" type="image/jpeg">
+        <img src="assets/shuguang-152.jpg" alt="曙光鸽鸽的头像" width="76" height="76" loading="lazy">
+      </picture>
+      <div>
+        <div class="role">鸣谢</div>
+        <h2>@曙光鸽鸽</h2>
+        <p>SGCL 启动器作者 · 开发与维护</p>
+      </div>
+    </div>
+    <div>
+      <div class="jump" id="jump">
+        <button class="btn btn-primary" id="jumpBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="jumpMenu">
+          跳转主页 <span class="caret" aria-hidden="true"></span>
+        </button>
+        <div class="jump-menu" id="jumpMenu" role="menu" aria-labelledby="jumpBtn">
+          <button type="button" role="menuitem" data-social="douyin"><span class="dot" aria-hidden="true"></span>抖音<span class="hint">客户端优先</span></button>
+          <button type="button" role="menuitem" data-social="kuaishou"><span class="dot" aria-hidden="true"></span>快手<span class="hint">客户端优先</span></button>
+          <button type="button" role="menuitem" data-social="bilibili"><span class="dot" aria-hidden="true"></span>哔哩哔哩<span class="hint">客户端优先</span></button>
+        </div>
+      </div>
+      <p class="social-status" id="socialStatus" role="status" aria-live="polite">选择平台后开始检测客户端</p>
+      <button class="web-fallback" id="webFallback" type="button" hidden>在浏览器中搜索 @曙光鸽鸽</button>
+    </div>
+  </section>
+
+  <section class="block about">
+    <h2>关于 SGCL</h2>
+    <p><b>SGCL（Shining Glow Craft Launcher）</b>是一款独立的 Minecraft 启动器，界面与操作习惯参考 PCL2。项目使用 .NET 8 + WPF 编写，通过安装向导部署到本地。</p>
+    <p>启动器不收集个人信息，配置与账号缓存保存在 <code>%APPDATA%\SGCL</code>，游戏文件保存在你选择的游戏目录。跳转主页时优先尝试唤起已安装的客户端，未跳转时可手动点击回退按钮在浏览器中搜索作者昵称。</p>
+    <p>当前版本仅支持 Windows。界面基于 WPF，跨平台（macOS / Linux）版本正在移植中，详见 <a href="/download">下载页</a>。</p>
+  </section>
+
+  <section class="block">
+    <h2>技术致谢</h2>
+    <div class="tech">
+      <div><b>.NET 8 · WPF</b><span>桌面界面与运行环境</span></div>
+      <div><b>PCL2</b><span>界面与操作习惯的设计参考</span></div>
+      <div><b>CmlLib.Core</b><span>版本清单、资源与启动参数</span></div>
+      <div><b>Modrinth API</b><span>模组、整合包、资源包与光影</span></div>
+    </div>
+    <p class="note">感谢 Mojang 与社区开发者提供的公开接口，以及 PCL2 作者对社区的贡献。SGCL 为独立项目，与 Mojang、Microsoft 无隶属关系。</p>
+  </section>
+
+  <section class="block">
+    <h2>获取更新</h2>
+    <p class="about"><a href="/download">返回下载页</a>获取最新版本；历史版本见 <a href="/changelog">更新日志</a>，或通过上方「跳转主页」联系作者。</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>SGCL · Shining Glow Craft Launcher</span>
+    <span class="foot-links">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more">更多</a>
+      <a href="/changelog">更新日志</a>
+      <a href="/legal">法律信息</a>
+      <a href="/privacy">隐私政策</a>
+    </span>
+    <span>独立项目，与 Mojang / Microsoft 无关</span>
+  </div>
+</footer>
+
+</body>
+</html>

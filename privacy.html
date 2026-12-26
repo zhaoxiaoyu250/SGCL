@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>隐私政策 · SGCL 启动器</title>
+<meta name="description" content="SGCL - Shining Glow Craft Launcher 隐私政策：本地存储内容、联网请求的第三方服务与所发送的数据、数据删除方式。">
+<link rel="canonical" href="https://sgcl.pages.dev/privacy">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="assets/icon.png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SGCL - Shining Glow Craft Launcher">
+<meta property="og:title" content="隐私政策 · SGCL 启动器">
+<meta property="og:description" content="SGCL 的本地存储与第三方联网说明。">
+<meta property="og:url" content="https://sgcl.pages.dev/privacy">
+<meta property="og:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="隐私政策 · SGCL 启动器">
+<meta name="twitter:description" content="SGCL 的本地存储与第三方联网说明。">
+<meta name="twitter:image" content="https://sgcl.pages.dev/assets/og-cover.png">
+</head>
+<body>
+<header class="topbar">
+  <div class="container bar">
+    <a class="brand" href="/">
+      <img src="assets/icon.png" alt="SGCL 图标" width="30" height="30">
+      <span class="brand-text"><b>SGCL</b><small>Shining Glow Craft Launcher</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/">主页</a>
+      <a href="/download">下载</a>
+      <a href="/guide">使用教程</a>
+      <a href="/more">更多</a>
+    </nav>
+    <a class="btn btn-nav" href="/download">立即下载</a>
+  </div>
+</header>
+
+<main class="container page legal privacy-page">
+  <h1>隐私政策</h1>
+  <p class="lead">生效日期：2026-12-12 · 适用于 SGCL（Shining Glow Craft Launcher）Windows 桌面程序与本站点。</p>
+
+  <section id="summary">
+    <h2>一句话总结</h2>
+    <p>SGCL <strong>不设置账号体系、不含统计 SDK、不含广告、不向开发者服务器回传任何使用数据</strong>。启动器只在你的电脑本地保存运行所需的配置；仅在你主动操作时，才会与下列第三方官方服务通信。</p>
+  </section>
+
+  <section id="local">
+    <h2>一、保存在你设备上的数据</h2>
+    <p>默认目录为 <code>%APPDATA%\SGCL</code>；若程序目录存在 <code>portable.txt</code>（便携模式），则改为程序目录下的 <code>data\</code>。这些数据<strong>只存在本地</strong>，不会上传：</p>
+    <ul>
+      <li><strong>启动器配置</strong>：主题色、内存分配、Java 路径、JVM 参数、下载源等；</li>
+      <li><strong>微软账号缓存</strong>：登录后得到的令牌，使用 Windows DPAPI（当前用户范围）<strong>加密保存</strong>，同机其他 Windows 用户无法解密；</li>
+      <li><strong>游玩统计</strong>：各版本的累计时长与启动次数（<code>playtime.json</code>），仅用于界面展示；</li>
+      <li><strong>服务器收藏</strong>：你手动添加的服务器地址（<code>servers.json</code>）；</li>
+      <li><strong>头像缓存</strong>：若开启在线头像，头像图片会缓存在本地；</li>
+      <li><strong>崩溃与运行日志</strong>：用于本地诊断；除非你主动导出或发送，否则不会离开你的设备。</li>
+    </ul>
+  </section>
+
+  <section id="network">
+    <h2>二、会联网的功能与发送的数据</h2>
+    <p>以下请求均直接发往对应服务的官方地址，不经过 SGCL 的中转服务器：</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>服务</th><th>触发时机</th><th>发送的数据</th></tr></thead>
+        <tbody>
+          <tr><td>微软账号服务<br><span class="muted">login.live.com / login.microsoftonline.com</span></td><td>你主动登录微软账号时</td><td>OAuth 授权所需信息（由微软页面直接收集）</td></tr>
+          <tr><td>Mojang 版本服务<br><span class="muted">piston-meta.mojang.com 等</span></td><td>获取/下载游戏版本、校验文件时</td><td>版本名等下载元数据；常规 HTTP 请求头</td></tr>
+          <tr><td>BMCLAPI 镜像<br><span class="muted">bmclapi2.bangbang93.com</span></td><td>你选择镜像源或测速时</td><td>同上（镜像加速下载）</td></tr>
+          <tr><td>Modrinth<br><span class="muted">api.modrinth.com</span></td><td>你搜索 / 浏览 / 下载资源、检查 Mod 更新时</td><td>搜索关键词；检查更新时发送本地 Mod 文件的 SHA-1 哈希</td></tr>
+          <tr><td>Adoptium / 清华镜像<br><span class="muted">api.adoptium.net / mirrors.tuna.tsinghua.edu.cn</span></td><td>你点击下载 Java 时</td><td>无个人数据</td></tr>
+          <tr><td>minotar.net</td><td><strong>默认开启</strong>的在线头像；可在「设置 → 体验 → 使用在线头像」关闭</td><td><strong>你的玩家名</strong>（用于渲染头像）</td></tr>
+          <tr><td>sgcl.pages.dev / GitHub<br><span class="muted">本站与 Releases</span></td><td>你主动检查更新时</td><td>当前版本号</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">关闭「使用在线头像」后，启动器不会再向 minotar.net 发送任何信息，改用内置占位头像。除此之外，本程序不会将信息传输到其他网络系统，除非由你明确请求。</p>
+  </section>
+
+  <section id="cookies">
+    <h2>三、Cookie 与本站点</h2>
+    <p>SGCL 桌面程序不使用 Cookie。本站点为纯静态页面，<strong>不设置统计脚本、不使用广告或追踪 Cookie</strong>；托管平台可能在服务端记录常规访问日志（IP、时间、User-Agent），用于安全与故障排查，该日志不由本项目控制。</p>
+  </section>
+
+  <section id="retention">
+    <h2>四、保存期限与删除方式</h2>
+    <ul>
+      <li>本地数据保存在你的设备上，<strong>由你完全控制</strong>；删除 <code>%APPDATA%\SGCL</code> 目录即可清除全部配置、账号缓存与统计；</li>
+      <li>在「设置 → 微软账号」中点击退出登录可清除本地令牌；</li>
+      <li>卸载程序时可选择一并删除上述数据（自定义卸载器会提示）。</li>
+    </ul>
+  </section>
+
+  <section id="children">
+    <h2>五、未成年人</h2>
+    <p>本软件不面向 13 岁以下儿童单独收集任何信息；由于不收集个人数据到服务器，未成年人可在监护人指导下使用。</p>
+  </section>
+
+  <section id="changes">
+    <h2>六、政策变更</h2>
+    <p>若本政策发生实质性变更（例如新增联网服务），会更新本页顶部的生效日期并在更新日志中说明。继续使用即视为接受更新后的政策。</p>
+  </section>
+
+  <section id="contact">
+    <h2>七、联系方式</h2>
+    <p>隐私相关问题、数据删除请求或安全漏洞反馈，请联系：<a href="mailto:re157665hgh@163.com">re157665hgh@163.com</a>。更多许可与免责信息见 <a href="/legal">法律信息</a>。</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand"><img src="assets/icon.png" alt="" width="26" height="26"><strong>SGCL</strong><span>Shining Glow Craft Launcher</span></div>
+    <div class="footer-links">
+      <a href="/">首页</a><a href="/download">下载</a><a href="/guide">使用指南</a><a href="/more">更多</a><a href="/changelog">更新日志</a><a href="/legal">法律信息</a><a href="/privacy">隐私政策</a>
+    </div>
+    <p class="copyright">© 2026 SGCL · 本项目与 Mojang / Microsoft 无隶属关系</p>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
