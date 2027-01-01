@@ -12,7 +12,10 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 
 软件完全免费、开源（MIT License），**不分发 Minecraft 游戏本体**或任何受版权保护的游戏资源。启动游戏需要你自备合法的微软账号，并遵守 [Minecraft EULA](https://www.minecraft.net/eula)。
 
-![SGCL 主界面](https://sgcl.pages.dev/assets/shots/launch.webp)
+![SGCL 主界面](https://sgcl.pages.dev/assets/shots/launch.png)
+
+| ![下载页](https://sgcl.pages.dev/assets/shots/download.png) | ![设置页](https://sgcl.pages.dev/assets/shots/settings.png) | ![更多页](https://sgcl.pages.dev/assets/shots/more.png) |
+|---|---|---|
 
 官网与下载：<https://sgcl.pages.dev> · 使用教程：<https://sgcl.pages.dev/guide>
 
@@ -26,7 +29,6 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 ### 游戏启动与版本管理
 - 下载并安装 Minecraft 版本到任意目录，自动扫描本地已有版本
 - 启动前进行文件完整性校验，缺失文件自动补全
-- 游戏异常退出时读取日志 / 崩溃报告做本地诊断，给出可读原因
 - 版本设置：独立内存 / Java / 窗口尺寸 / 隔离、资源包、光影包、Mod 管理、存档与服务器列表
 - 启动参数：最大内存、Java 路径、分辨率、全屏、额外 JVM 参数
 
@@ -39,8 +41,20 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 - 支持安装 **Fabric、Quilt、Forge、NeoForge**
 - 支持导入 Modrinth `.mrpack` 与带 `manifest.json` 的整合包，自动创建独立版本并下载依赖文件
 
-### 账号登录
-- 微软账号 OAuth 登录，令牌以 **Windows DPAPI（当前用户）加密**保存到 `%APPDATA%\SGCL`，同机其他用户无法解密
+### 账号体系
+- 侧边栏头像进入**账号管理页**：支持离线账号、微软正版账号（OAuth）、第三方（YMCL 等）登录账号的添加与切换
+- 内置史蒂夫、艾莉克斯等多款默认头像，也可自定义本地图片头像
+- 主页账户卡展示当前账号（头像 + 名字），可在主页快速切换账号（添加需进账号管理页）
+- 微软账号令牌以 **Windows DPAPI（当前用户）加密**保存到 `%APPDATA%\SGCL`，同机其他用户无法解密
+
+### 联机大厅
+- 原版 / Fabric / Quilt 服务端**一键开服**（自动下载 server.jar、复制 mods、接受 EULA），Forge 提供辅助流程
+- 内置服务器控制台：实时日志、命令输入、优雅停止
+- ViaVersion 跨版本兼容、局域网地址提示、服务器直连（启动即进服）与收藏管理（与服务器列表共用数据）
+
+### 崩溃分析
+- 游戏异常退出时弹出**自绘崩溃分析窗口**（配色跟随软件主题，非系统默认弹窗）
+- 读取日志 / 崩溃报告做本地诊断，给出可读原因与修复建议；「更多」页可手动发起分析
 
 ### 资源下载（Modrinth 集成）
 - 搜索 **Mod、整合包、资源包、光影**
@@ -53,7 +67,7 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 
 ### 系统与体验
 - 内存检测：通过 Win32 API 获取物理内存，按 80% 建议最大可分配内存
-- 主题切换：实时换肤，主题色保存到配置
+- 主题与个性化：深 / 浅双主题实时切换；浅色下侧边栏自动变白、页面自动变浅灰；侧边栏颜色可自定义；页面背景图可换（内置 Minecraft 主题壁纸 + 自定义本地图片）；全部弹窗与对话框跟随软件配色
 - 自动更新检查
 - 配置与账号缓存持久化到 `%APPDATA%\SGCL`，支持旧版配置迁移
 - 社交入口：优先唤起桌面客户端（抖音 / 快手 / B 站），未安装时回退到网页搜索
