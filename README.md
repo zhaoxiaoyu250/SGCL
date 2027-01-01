@@ -1,4 +1,4 @@
-# SGCL — Shining Glow Craft Launcher
+# SGCL — Shining Glow Craft Launcher（星光璀璨启动器）
 
 一个简洁、免费、开源的 Minecraft 第三方启动器。基于 .NET 8 / WPF，仅支持 Windows。
 
@@ -8,7 +8,7 @@
 
 ## 简介
 
-SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraft 第三方启动器。界面与操作习惯参考了 PCL2（Plain Craft Launcher 2）的设计思路，但 **SGCL 并非 PCL2 的分支，也未使用其源码**。
+SGCL（Shining Glow Craft Launcher，中文名**星光璀璨启动器**）是由 **@曙光鸽鸽** 开发的 Minecraft 第三方启动器。界面与操作习惯参考了 PCL2（Plain Craft Launcher 2）的设计思路，但 **SGCL 并非 PCL2 的分支，也未使用其源码**。
 
 软件完全免费、开源（MIT License），**不分发 Minecraft 游戏本体**或任何受版权保护的游戏资源。启动游戏需要你自备合法的微软账号，并遵守 [Minecraft EULA](https://www.minecraft.net/eula)。
 
