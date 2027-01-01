@@ -413,10 +413,13 @@
                             <Button x:Name="BtnNavMultiplayer" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_Multiplayer_Click" ToolTip="联机大厅（Ctrl+3）">
                                 <Path Style="{StaticResource IconPath}" Data="{StaticResource IconGamepad}"/>
                             </Button>
-                            <Button x:Name="BtnNavSettings" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_Settings_Click" ToolTip="设置页（Ctrl+4）">
+                            <Button x:Name="BtnNavFriends" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_Friends_Click" ToolTip="好友页（Ctrl+4）">
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconUsers}"/>
+                            </Button>
+                            <Button x:Name="BtnNavSettings" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_Settings_Click" ToolTip="设置页（Ctrl+5）">
                                 <Path Style="{StaticResource IconPath}" Data="{StaticResource IconGear}"/>
                             </Button>
-                            <Button x:Name="BtnNavMore" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_More_Click" ToolTip="更多页（Ctrl+5）">
+                            <Button x:Name="BtnNavMore" Style="{StaticResource NavButtonStyle}" Margin="0,14,0,0" Click="Nav_More_Click" ToolTip="更多页（Ctrl+6）">
                                 <Path Style="{StaticResource IconPath}" Data="{StaticResource IconMore}"/>
                             </Button>
                         </StackPanel>
@@ -519,6 +522,95 @@
                                 </StackPanel>
                                 <StackPanel Grid.Row="2" Margin="30,0,30,30">
                                     <Button x:Name="BtnLaunch" Content="启动游戏" Height="60" Background="{DynamicResource ThemeColor}" Foreground="White" FontWeight="Bold" FontSize="22" Margin="0,0,0,15" Click="BtnLaunch_Click"/>
+                                    <!-- 快速启动：选存档 / 最近服务器，启动后直接进入；面板内容由 MainWindow.Quick.cs 填充 -->
+                                    <Grid Margin="0,0,0,10">
+                                        <Button x:Name="BtnQuickLaunch" Content="快速启动" Height="40" Background="{DynamicResource CardBgColor}" Foreground="{DynamicResource TextPrimary}" FontSize="15" BorderBrush="{DynamicResource ControlBorderColor}" BorderThickness="1" Click="BtnQuickLaunch_Click"
+                                                ToolTip="选一个世界存档或最近玩的服务器，启动游戏后自动直接进入"/>
+                                        <Popup x:Name="PopupQuick" PlacementTarget="{Binding ElementName=BtnQuickLaunch}"
+                                               Placement="Top" VerticalOffset="-8" StaysOpen="False" AllowsTransparency="True"
+                                               PopupAnimation="Fade">
+                                            <Border Background="{DynamicResource CardBgColor}" BorderBrush="{DynamicResource BorderColor}"
+                                                    BorderThickness="1" CornerRadius="10" Padding="14,12" Width="330" MaxHeight="480">
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                    <StackPanel>
+                                                        <TextBlock Text="我的地图" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                                        <TextBlock Text="点击存档，启动游戏并直接进入" FontSize="11.5" Foreground="{DynamicResource TextMutedColor}" Margin="0,2,0,8"/>
+                                                        <ListBox x:Name="LstQuickWorlds" Background="Transparent" BorderThickness="0"
+                                                                 PreviewMouseLeftButtonUp="LstQuickWorlds_Click">
+                                                            <ListBox.ItemContainerStyle>
+                                                                <Style TargetType="ListBoxItem">
+                                                                    <Setter Property="Padding" Value="0"/>
+                                                                    <Setter Property="Margin" Value="0"/>
+                                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                                    <Setter Property="Background" Value="Transparent"/>
+                                                                </Style>
+                                                            </ListBox.ItemContainerStyle>
+                                                            <ListBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="{DynamicResource LightBgColor}" BorderBrush="{DynamicResource BorderColor}"
+                                                                            BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,7" Cursor="Hand">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <StackPanel VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                                                                                <TextBlock Text="{Binding Sub}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                                                            </StackPanel>
+                                                                            <Border Grid.Column="1" VerticalAlignment="Center" Background="{DynamicResource AccentLight}" CornerRadius="10" Padding="8,3">
+                                                                                <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{DynamicResource AccentText}"/>
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ListBox.ItemTemplate>
+                                                        </ListBox>
+                                                        <TextBlock x:Name="TxtQuickWorldsEmpty" Text="还没有存档，先进一次游戏" FontSize="12"
+                                                                   Foreground="{DynamicResource TextMutedColor}" Margin="2,0,0,6" Visibility="Collapsed"/>
+
+                                                        <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,6,0,10"/>
+
+                                                        <TextBlock Text="最近服务器" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                                                        <TextBlock Text="点击服务器，启动游戏并自动直连" FontSize="11.5" Foreground="{DynamicResource TextMutedColor}" Margin="0,2,0,8"/>
+                                                        <ListBox x:Name="LstQuickServers" Background="Transparent" BorderThickness="0"
+                                                                 PreviewMouseLeftButtonUp="LstQuickServers_Click">
+                                                            <ListBox.ItemContainerStyle>
+                                                                <Style TargetType="ListBoxItem">
+                                                                    <Setter Property="Padding" Value="0"/>
+                                                                    <Setter Property="Margin" Value="0"/>
+                                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                                    <Setter Property="Background" Value="Transparent"/>
+                                                                </Style>
+                                                            </ListBox.ItemContainerStyle>
+                                                            <ListBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="{DynamicResource LightBgColor}" BorderBrush="{DynamicResource BorderColor}"
+                                                                            BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,7" Cursor="Hand">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <StackPanel VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                                                                                <TextBlock Text="{Binding Sub}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                                                            </StackPanel>
+                                                                            <Border Grid.Column="1" VerticalAlignment="Center" Background="{DynamicResource AccentLight}" CornerRadius="10" Padding="8,3">
+                                                                                <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{DynamicResource AccentText}"/>
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ListBox.ItemTemplate>
+                                                        </ListBox>
+                                                        <TextBlock x:Name="TxtQuickServersEmpty" Text="还没有连接过服务器" FontSize="12"
+                                                                   Foreground="{DynamicResource TextMutedColor}" Margin="2,0,0,2" Visibility="Collapsed"/>
+                                                    </StackPanel>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </Popup>
+                                    </Grid>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -1115,6 +1207,132 @@
                                             <TextBlock Text="联机小贴士" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Margin="0,0,0,8"/>
                                             <TextBlock Text="局域网联机：房主进世界后点 ESC →「对局域网开放」，朋友在游戏的多人游戏页即可看到该房间。" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                             <TextBlock Text="跨版本进服：模组服请勾选 ViaVersion；连接不上时先检查 Windows 防火墙是否放行了服务器端口。" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Grid>
+
+                    <!-- ===== 好友页（Ctrl+4）：我的 ID + 添加好友 + 好友列表 + 房间邀请 ===== -->
+                    <Grid x:Name="Page_Friends" Visibility="Collapsed" Background="{DynamicResource LightBgColor}">
+                        <DockPanel Margin="28,24,28,20">
+                            <!-- 顶栏：返回 + 标题 -->
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="← 返回" Height="34" Padding="14,0" FontSize="13"
+                                            BorderBrush="{DynamicResource ControlBorderColor}" BorderThickness="1" Click="BtnBackToLaunch_Click"/>
+                                    <TextBlock Text="好友" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="添加好友、互相邀请进服" FontSize="12" Foreground="{DynamicResource TextMutedColor}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <!-- 卡片A：我的 ID -->
+                                    <Border Background="{DynamicResource CardBgColor}" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Margin="0,0,0,16">
+                                        <StackPanel>
+                                            <TextBlock Text="我的 ID" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Margin="0,0,0,8"/>
+                                            <Grid x:Name="PanelMyIdInfo">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtMyId" Text="注册中…" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center"/>
+                                                    <Button x:Name="BtnCopyId" Content="点击复制" Height="32" Padding="14,0" FontSize="13" Margin="16,0,0,0"
+                                                            BorderBrush="{DynamicResource ControlBorderColor}" BorderThickness="1" Click="BtnCopyId_Click"
+                                                            ToolTip="复制你的 5 位数字 ID，发给朋友添加你"/>
+                                                </StackPanel>
+                                                <TextBlock Text="朋友凭这个 ID 添加你，也能收到你的房间邀请。" FontSize="11.5" Foreground="{DynamicResource TextMutedColor}"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <TextBlock x:Name="PanelThirdPartyHint" Visibility="Collapsed" FontSize="13" Foreground="{DynamicResource WarningTextColor}" TextWrapping="Wrap"
+                                                       Text="第三方账号暂不支持好友功能，请使用微软或离线账号。"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 卡片B：添加好友 -->
+                                    <Border Background="{DynamicResource CardBgColor}" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Margin="0,0,0,16">
+                                        <StackPanel>
+                                            <TextBlock Text="添加好友" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Margin="0,0,0,8"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="TxtFriendAddId" Height="36" MaxLength="5" KeyDown="TxtFriendAddId_KeyDown"
+                                                         ToolTip="对方的 5 位数字 ID（好友页顶部可见）"/>
+                                                <Button Grid.Column="2" x:Name="BtnAddFriend" Content="添加" Height="36" Padding="22,0" FontSize="13" FontWeight="Bold"
+                                                        Background="{DynamicResource ThemeColor}" Foreground="White" Click="BtnAddFriend_Click"/>
+                                            </Grid>
+                                            <TextBlock Text="好友记录只保存在本机；删除好友仅影响自己的列表。" FontSize="11.5" Foreground="{DynamicResource TextMutedColor}" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 卡片C：收到房间邀请（有邀请时才显示） -->
+                                    <Border x:Name="PanelRoomInvite" Visibility="Collapsed" Background="{DynamicResource AccentLight}" CornerRadius="8" Padding="20"
+                                            BorderBrush="{DynamicResource ThemeColor}" BorderThickness="1" Margin="0,0,0,16">
+                                        <StackPanel>
+                                            <TextBlock Text="收到房间邀请" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Margin="0,0,0,6"/>
+                                            <TextBlock x:Name="TxtRoomInvite" FontSize="13.5" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                                <Button Content="加入" Height="34" Padding="22,0" FontSize="13" FontWeight="Bold"
+                                                        Background="{DynamicResource ThemeColor}" Foreground="White" Click="BtnInviteJoin_Click"
+                                                        ToolTip="用主页当前版本启动游戏并直连该服务器"/>
+                                                <Button Content="忽略" Height="34" Padding="18,0" FontSize="13" Margin="10,0,0,0"
+                                                        BorderBrush="{DynamicResource ControlBorderColor}" BorderThickness="1" Click="BtnInviteIgnore_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 卡片D：好友列表 -->
+                                    <Border Background="{DynamicResource CardBgColor}" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Margin="0,0,0,4">
+                                        <StackPanel>
+                                            <TextBlock Text="我的好友" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Margin="0,0,0,4"/>
+                                            <TextBlock x:Name="TxtFriendsEmpty" Text="还没有好友，输入对方的 5 位 ID 添加吧。" FontSize="12.5" Foreground="{DynamicResource TextMutedColor}" Margin="0,6,0,0"/>
+                                            <ListBox x:Name="LstFriends" Background="Transparent" BorderThickness="0" Margin="0,10,0,0"
+                                                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource LightBgColor}" CornerRadius="8" Margin="0,0,0,8" Padding="14,10" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border Width="38" Height="38" CornerRadius="8" Background="{Binding AvatarBrush}" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Initial}" FontSize="16" FontWeight="Bold" Foreground="White"
+                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding Id, StringFormat=ID：{0}}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                                    <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{DynamicResource TextMutedColor}" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding StatusText}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                    <Button Content="邀请" Tag="{Binding}" Click="BtnInviteFriend_Click" Height="30" Padding="12,0" FontSize="12.5"
+                                                                            Background="Transparent" Foreground="{DynamicResource AccentText}" BorderBrush="{DynamicResource ThemeColor}" BorderThickness="1"
+                                                                            ToolTip="把正在运行的本地服务器邀请发给 TA"/>
+                                                                    <Button Content="删除" Tag="{Binding}" Click="BtnRemoveFriend_Click" Height="30" Padding="12,0" FontSize="12.5" Margin="8,0,0,0"
+                                                                            BorderBrush="{DynamicResource ControlBorderColor}" BorderThickness="1" Foreground="{DynamicResource TextSecondary}"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="2">
+                                                                <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource OnlineColor}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="1">
+                                                                <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource OfflineColor}"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <TextBlock Text="好友状态每 30 秒自动刷新；「邀请」需要先在联机页启动本地服务器。" FontSize="11.5" Foreground="{DynamicResource TextMutedColor}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

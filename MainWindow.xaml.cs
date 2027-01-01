@@ -71,13 +71,13 @@ public partial class MainWindow : Window
 
     // 导航页与导航按钮固定，缓存避免每次快捷键都分配数组
     private FrameworkElement[]? _navPages;
-    private FrameworkElement[] NavPages => _navPages ??= new[] { Page_Launch, Page_Download, Page_Multiplayer, Page_Settings, Page_More };
+    private FrameworkElement[] NavPages => _navPages ??= new[] { Page_Launch, Page_Download, Page_Multiplayer, Page_Friends, Page_Settings, Page_More };
     private Button[]? _navButtons;
-    private Button[] NavButtons => _navButtons ??= new[] { BtnNavLaunch, BtnNavDownload, BtnNavMultiplayer, BtnNavSettings, BtnNavMore };
+    private Button[] NavButtons => _navButtons ??= new[] { BtnNavLaunch, BtnNavDownload, BtnNavMultiplayer, BtnNavFriends, BtnNavSettings, BtnNavMore };
 
     /// <summary>侧边栏布局生效时，屏幕上可见的导航按钮（账号管理页由头像进入，无独立按钮）。</summary>
     private Button[]? _sideNavButtons;
-    private Button[] SideNavButtons => _sideNavButtons ??= new[] { BtnNavLaunch, BtnNavDownload, BtnNavMultiplayer, BtnNavSettings, BtnNavMore };
+    private Button[] SideNavButtons => _sideNavButtons ??= new[] { BtnNavLaunch, BtnNavDownload, BtnNavMultiplayer, BtnNavFriends, BtnNavSettings, BtnNavMore };
 
     /// <summary>侧边栏布局是否生效（设置 → 个性化可切换回顶部栏）。</summary>
     private bool IsSideBarLayout => SideNavBar != null && SideNavBar.Visibility == Visibility.Visible;
@@ -543,6 +543,8 @@ public partial class MainWindow : Window
     {
         var wasCurrent = acc.Id == _config.CurrentAccountId;
         _config.Accounts.Remove(acc);
+        // 同步注销好友服务的身份（异步、失败忽略）
+        UnregisterFriendIdentity(acc);
 
         if (wasCurrent)
         {
@@ -1026,7 +1028,7 @@ public partial class MainWindow : Window
 
     private FrameworkElement[]? _allPages;
     private FrameworkElement[] AllPages => _allPages ??=
-        new[] { Page_Launch, Page_Download, Page_Multiplayer, Page_Settings, Page_More, Page_VersionSettings, Page_ModDetail, Page_Accounts };
+        new[] { Page_Launch, Page_Download, Page_Multiplayer, Page_Friends, Page_Settings, Page_More, Page_VersionSettings, Page_ModDetail, Page_Accounts };
 
     private FrameworkElement? FindVisiblePage() => AllPages.FirstOrDefault(p => p.Visibility == Visibility.Visible);
 
@@ -1043,6 +1045,9 @@ public partial class MainWindow : Window
 
         _currentPage = page;
         _currentPageIndex = index;
+        // 好友页：进入时启动状态/邀请轮询，离开时停止（心跳计时器不受影响，继续后台运行）
+        if (page == Page_Friends) StartFriendsRefresh();
+        else StopFriendsRefresh();
         // 离开启动页时收起头像引导气泡，避免遮挡其它页面
         if (page != Page_Launch) DismissBubble(FindBubble("avatar"));
 
@@ -1083,12 +1088,13 @@ public partial class MainWindow : Window
         if (page == Page_Launch) return 0;
         if (page == Page_Download) return 1;
         if (page == Page_Multiplayer) return 2;
-        if (page == Page_Settings) return 3;
-        if (page == Page_More) return 4;
-        // 账号管理页由头像进入，没有侧边栏按钮；索引 5 只影响切换动画方向
-        if (page == Page_Accounts) return 5;
+        if (page == Page_Friends) return 3;
+        if (page == Page_Settings) return 4;
+        if (page == Page_More) return 5;
+        // 账号管理页由头像进入，没有侧边栏按钮；索引 6 只影响切换动画方向
+        if (page == Page_Accounts) return 6;
         // 版本设置 / 模组详情等子页同样按「比更多页更深」处理，保持胶囊动画方向语义
-        return 5;
+        return 6;
     }
 
     private void Nav_Launch_Click(object sender, RoutedEventArgs e)
@@ -1116,9 +1122,15 @@ public partial class MainWindow : Window
         RefreshOnlinePage();
     }
 
+    private void Nav_Friends_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(Page_Friends, 3);
+        HighlightNavButton(BtnNavFriends);
+    }
+
     private void Nav_Settings_Click(object sender, RoutedEventArgs e)
     {
-        ShowPage(Page_Settings, 3);
+        ShowPage(Page_Settings, 4);
         HighlightNavButton(BtnNavSettings);
         Dispatcher.BeginInvoke(new Action(() => SyncSettingsTabPill(false)),
             System.Windows.Threading.DispatcherPriority.Loaded);
@@ -1126,7 +1138,7 @@ public partial class MainWindow : Window
 
     private void Nav_More_Click(object sender, RoutedEventArgs e)
     {
-        ShowPage(Page_More, 4);
+        ShowPage(Page_More, 5);
         HighlightNavButton(BtnNavMore);
         UpdateSocialDetection();
         FadeInContent(Page_More, 10);
@@ -1134,14 +1146,15 @@ public partial class MainWindow : Window
 
     private void ResyncNavPill()
     {
-        if (!IsSideBarLayout || _currentPageIndex is < 0 or > 4) return;
+        if (!IsSideBarLayout || _currentPageIndex is < 0 or > 5) return;
         var button = _currentPageIndex switch
         {
             0 => BtnNavLaunch,
             1 => BtnNavDownload,
             2 => BtnNavMultiplayer,
-            3 => BtnNavSettings,
-            4 => BtnNavMore,
+            3 => BtnNavFriends,
+            4 => BtnNavSettings,
+            5 => BtnNavMore,
             _ => null
         };
         if (button != null) HighlightNavButton(button);
@@ -1395,15 +1408,15 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key is >= Key.D1 and <= Key.D5)
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key is >= Key.D1 and <= Key.D6)
         {
             var index = e.Key - Key.D1;
             ShowPage(NavPages[index], index);
-            // 侧边栏可见按钮顺序：0 启动, 1 下载, 2 联机, 3 设置, 4 更多——与 NavPages 完全一致
+            // 侧边栏可见按钮顺序：0 启动, 1 下载, 2 联机, 3 好友, 4 设置, 5 更多——与 NavPages 完全一致
             if (IsSideBarLayout && index < SideNavButtons.Length)
                 HighlightNavButton(SideNavButtons[index]);
-            if (index == 4) UpdateSocialDetection();
-            if (index == 3) SyncSettingsTabPill(false);
+            if (index == 5) UpdateSocialDetection();
+            if (index == 4) SyncSettingsTabPill(false);
             if (index == 2) RefreshOnlinePage();
             e.Handled = true;
             return;
@@ -2177,6 +2190,7 @@ public partial class MainWindow : Window
                 if (ReferenceEquals(_gameProcess, process)) _gameProcess = null;
                 process?.Dispose();
                 BtnLaunch.IsEnabled = _gameProcess is not { HasExited: false };
+                FriendsNotifyGameExit();
             });
 
             // 等游戏进程稳定存活后再提示“已启动”，避免刚创建进程就说已启动
@@ -4388,10 +4402,10 @@ public partial class MainWindow : Window
         SetStatus("已删除自定义背景图");
     }
 
-    /// <summary>背景层需要压底的六个主页面（版本设置 / 模组详情覆盖页保持自身底色）。</summary>
+    /// <summary>背景层需要压底的主页面（版本设置 / 模组详情覆盖页保持自身底色）。</summary>
     private FrameworkElement[]? _bgPages;
     private FrameworkElement[] BgPages => _bgPages ??= new FrameworkElement[]
-        { Page_Launch, Page_Download, Page_Multiplayer, Page_Accounts, Page_Settings, Page_More };
+        { Page_Launch, Page_Download, Page_Multiplayer, Page_Friends, Page_Accounts, Page_Settings, Page_More };
 
     /// <summary>按配置应用页面背景：有图时主页面底色透明并显示图片层；无图或加载失败时恢复默认底色。</summary>
     private void ApplyPageBackground()

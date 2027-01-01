@@ -107,6 +107,8 @@ public static class ThemeService
         SetBrush(app, "ToolTipBgColor", "#FFFFFF");
         SetBrush(app, "ToolTipBorderColor", "#D8E2EF");
         SetBrush(app, "WarningTextColor", "#C05621");
+        SetBrush(app, "OnlineColor", "#16A34A");
+        SetBrush(app, "OfflineColor", "#9CA3AF");
         ApplySideBar(app, "#FFFFFF");
     }
 
@@ -135,6 +137,8 @@ public static class ThemeService
         SetBrush(app, "ToolTipBgColor", "#333333");
         SetBrush(app, "ToolTipBorderColor", "#4D4D4D");
         SetBrush(app, "WarningTextColor", "#E8A66A");
+        SetBrush(app, "OnlineColor", "#4ADE80");
+        SetBrush(app, "OfflineColor", "#8A8A8A");
         ApplySideBar(app, "#2B2B2B");
     }
 

@@ -14,7 +14,7 @@ namespace ShiningGlowCraftLauncher;
 /// <summary>全局版本信息，供设置页与更新检查使用。</summary>
 public static class AppInfo
 {
-    public const string Version = "1.0.4";
+    public const string Version = "1.0.5";
     public const string DisplayVersion = "v" + Version;
     public const string ProductName = "SGCL";
     public const string FullName = "Shining Glow Craft Launcher";

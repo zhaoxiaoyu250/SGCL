@@ -720,7 +720,7 @@ public partial class MainWindow
     }
 
     /// <summary>用主页当前版本启动游戏并直连服务器（与主页 BtnLaunch_Click 相同的流程，额外设置 ServerIp / ServerPort）。</summary>
-    private async Task JoinServerAsync(string address)
+    private async Task JoinServerAsync(string address, string? displayName = null)
     {
         if (_gameProcess is { HasExited: false })
         {
@@ -771,6 +771,8 @@ public partial class MainWindow
                 _config.FullScreen);
             option.ServerIp = host;
             option.ServerPort = port;
+            // 记入「最近服务器」（快速启动面板数据源）；内部已 try-catch，失败不影响启动
+            RecentServers.Record(displayName ?? host, host, port);
 
             var process = await _launchService.LaunchAsync(version, option, installIfNeeded: !ready);
             if (process == null)
@@ -804,6 +806,7 @@ public partial class MainWindow
                 // 与主页一致：句柄仍指向本进程才清空
                 if (ReferenceEquals(_gameProcess, process)) _gameProcess = null;
                 process.Dispose();
+                FriendsNotifyGameExit();
             });
 
             await Task.Delay(1500);
@@ -911,7 +914,7 @@ public partial class MainWindow
     private async void BtnFavConnect_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as Button)?.Tag is not ServerEntry entry) return;
-        await JoinServerAsync(entry.Address);
+        await JoinServerAsync(entry.Address, entry.Name);
     }
 
     private void BtnFavRemove_Click(object sender, RoutedEventArgs e)

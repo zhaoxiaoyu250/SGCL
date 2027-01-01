@@ -22,7 +22,7 @@ public partial class MainWindow
     // 锚点只存 key，展示时再查当前窗口的控件：静态数组持有控件引用会泄漏且二次开窗失效
     private static readonly (string Text, string? AnchorKey)[] RandomBubbleTips =
     {
-        ("按 Ctrl+1 启动 · Ctrl+2 下载 · Ctrl+3 联机 · Ctrl+4 设置", null),
+        ("按 Ctrl+1 启动 · Ctrl+2 下载 · Ctrl+3 联机 · Ctrl+4 好友 · Ctrl+5 设置", null),
         ("点击左侧「下载」按钮，可搜索 Mod、整合包与光影", "download"),
         ("在主页右侧「最近游玩」点击条目，可快速切换版本", null),
         ("按 F5 可以刷新当前页面的列表", null),
