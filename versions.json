@@ -6,7 +6,7 @@
       "date": "2027-01-01",
       "platforms": {
         "windows": {
-          "url": "https://sgcl.pages.dev/downloads/SGCL-Setup-1.0.4.exe",
+          "url": "https://media.githubusercontent.com/media/zhaoxiaoyu250/SGCL/gh-pages/downloads/SGCL-Setup-1.0.4.exe",
           "size": 95995848,
           "sha256": "66AB679292FA120F2DA83F504CE22FCF0478A1942EBD9BAD9B219038A921CE21",
           "note": "Windows 安装版（64 位操作系统），安装包自包含 .NET 8 运行时"
