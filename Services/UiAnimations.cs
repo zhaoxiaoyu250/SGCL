@@ -314,44 +314,61 @@ public static class UiAnimations
 
     // ===================== A21–A34：交互反馈 =====================
 
-    /// <summary>A21 悬停上浮</summary>
+    /// <summary>A21 悬停上浮（终态写入基值，动画结束后保持上浮，不会在鼠标未移开时弹回）</summary>
     public static void HoverLift(FrameworkElement el, double distance = 2)
     {
         var t = Tr(el);
-        t.Y = 0;
+        var from = t.Y;
+        t.Y = -distance;
         if (!Enabled) return;
-        AnimTo(t, TranslateTransform.YProperty, 0, -distance, 160);
+        AnimTo(t, TranslateTransform.YProperty, from, -distance, 160);
     }
 
     /// <summary>A22 悬停复位</summary>
     public static void HoverReset(FrameworkElement el)
     {
         var t = Tr(el);
-        if (!Enabled) { t.Y = 0; return; }
-        AnimTo(t, TranslateTransform.YProperty, t.Y, 0, 180);
+        var from = t.Y;
+        t.Y = 0;
+        if (!Enabled) return;
+        AnimTo(t, TranslateTransform.YProperty, from, 0, 180);
     }
 
-    /// <summary>A23 按下缩小</summary>
+    /// <summary>A23 按下缩小（终态写入基值，按住期间保持缩小）</summary>
     public static void PressDown(FrameworkElement el, double scale = 0.95)
     {
         var s = Sc(el);
-        s.ScaleX = 1;
-        s.ScaleY = 1;
+        var fromX = s.ScaleX;
+        var fromY = s.ScaleY;
+        s.ScaleX = scale;
+        s.ScaleY = scale;
         if (!Enabled) return;
-        AnimTo(s, ScaleTransform.ScaleXProperty, 1, scale, 90, EaseOut);
-        AnimTo(s, ScaleTransform.ScaleYProperty, 1, scale, 90, EaseOut);
+        AnimTo(s, ScaleTransform.ScaleXProperty, fromX, scale, 90, EaseOut);
+        AnimTo(s, ScaleTransform.ScaleYProperty, fromY, scale, 90, EaseOut);
     }
 
-    /// <summary>A24 松开回弹</summary>
+    /// <summary>A24 松开回弹（从当前缩放回弹到 1，带回弹缓动）</summary>
     public static void PressRelease(FrameworkElement el)
     {
         var s = Sc(el);
+        var fromX = s.ScaleX;
+        var fromY = s.ScaleY;
         s.ScaleX = 1;
         s.ScaleY = 1;
         if (!Enabled) return;
         var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 };
-        AnimTo(s, ScaleTransform.ScaleXProperty, 0.95, 1, 220, ease);
-        AnimTo(s, ScaleTransform.ScaleYProperty, 0.95, 1, 220, ease);
+        AnimTo(s, ScaleTransform.ScaleXProperty, fromX, 1, 220, ease);
+        AnimTo(s, ScaleTransform.ScaleYProperty, fromY, 1, 220, ease);
+    }
+
+    /// <summary>A57 水平轻推（快捷入口箭头、最近游玩行悬停右移，移开后回位）</summary>
+    public static void NudgeX(FrameworkElement el, double toX, double ms = 160)
+    {
+        var t = Tr(el);
+        var from = t.X;
+        t.X = toX;
+        if (!Enabled) return;
+        AnimTo(t, TranslateTransform.XProperty, from, toX, ms);
     }
 
     /// <summary>A25 点击脉冲（一次放大回弹）</summary>

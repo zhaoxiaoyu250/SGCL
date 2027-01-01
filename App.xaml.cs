@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using ShiningGlowCraftLauncher.Services;
 
 namespace ShiningGlowCraftLauncher;
 
@@ -32,12 +33,20 @@ public partial class App : Application
         base.OnStartup(e);
 
         // 启动器自身异常：写入本地日志并提示，避免进程无声消失
+        string? lastErrorKey = null;
+        DateTime lastErrorAt = DateTime.MinValue;
         DispatcherUnhandledException += (_, args) =>
         {
             WriteCrashLog(args.Exception);
-            MessageBox.Show("启动器出现异常，详情已写入日志：\n" + CrashLogPath + "\n\n" + args.Exception.Message,
-                "启动器错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            // 同一异常短时间内去重：定时器回调连环抛错时不叠崩溃框
+            var key = args.Exception.GetType().FullName + "|" + args.Exception.Message;
+            var now = DateTime.Now;
             args.Handled = true;
+            if (key == lastErrorKey && (now - lastErrorAt).TotalSeconds < 10) return;
+            lastErrorKey = key;
+            lastErrorAt = now;
+            ThemedMsg.Show("启动器出现异常，详情已写入日志：\n" + CrashLogPath + "\n\n" + args.Exception.Message,
+                "启动器错误", MessageBoxButton.OK, MessageBoxImage.Error);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {

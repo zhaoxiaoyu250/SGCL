@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using ShiningGlowCraftLauncher.Services;
 
 namespace ShiningGlowCraftLauncher.Dialogs;
 
@@ -49,9 +50,13 @@ public partial class LogViewerWindow : Window
             var info = new FileInfo(LogPath);
             if (!force && info.LastWriteTime == _lastWrite && info.Length == _lastLength) return;
 
-            _lastWrite = info.LastWriteTime;
-            _lastLength = info.Length;
+            // 先读取、成功后再提交水位：若 ReadTail 抛异常（共享冲突等），
+            // 水位保持旧值，下一个 tick 仍会重试，避免界面永远停在旧内容
+            var newWrite = info.LastWriteTime;
+            var newLength = info.Length;
             _fullText = ReadTail(LogPath, MaxReadBytes);
+            _lastWrite = newWrite;
+            _lastLength = newLength;
             ApplyFilter();
         }
         catch (Exception ex)
@@ -103,7 +108,7 @@ public partial class LogViewerWindow : Window
     private void BtnCopy_Click(object sender, RoutedEventArgs e)
     {
         try { Clipboard.SetText(TxtLog.Text); TxtStats.Text = "已复制到剪贴板"; }
-        catch { MessageBox.Show("复制失败，剪贴板可能被占用。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch { ThemedMsg.Show("复制失败，剪贴板可能被占用。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -122,7 +127,7 @@ public partial class LogViewerWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("保存失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            ThemedMsg.Show("保存失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

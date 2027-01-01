@@ -1,16 +1,18 @@
-<UserControl x:Class="ShiningGlowCraftLauncher.Controls.PickaxeLoader"
+﻿<UserControl x:Class="ShiningGlowCraftLauncher.Controls.PickaxeLoader"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Orientation="Horizontal">
-        <Canvas Width="40" Height="32" VerticalAlignment="Center">
-            <TextBlock x:Name="Axe" Text="⛏" FontSize="22" Foreground="#1772E2"
-                       Canvas.Left="4" Canvas.Top="2" RenderTransformOrigin="0.5,1">
+        <Canvas Width="44" Height="44" VerticalAlignment="Center">
+            <!-- 镐子本身：用主题强调色，不再硬编码蓝色；绕自身中心公转 → 正圆轨迹 -->
+            <TextBlock x:Name="Axe" Text="⛏" FontSize="22" Foreground="{DynamicResource AccentText}"
+                       Width="22" Height="22" Canvas.Left="11" Canvas.Top="11"
+                       RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
-                    <RotateTransform x:Name="AxeRotate" CenterX="11" CenterY="19"/>
+                    <RotateTransform x:Name="AxeSpin" CenterX="11" CenterY="11"/>
                 </TextBlock.RenderTransform>
             </TextBlock>
         </Canvas>
-        <TextBlock x:Name="Label" Text="正在加载..." FontSize="13" Foreground="#888888"
-                   VerticalAlignment="Center" Margin="10,0,0,0"/>
+        <TextBlock x:Name="Label" Text="正在加载..." FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                   VerticalAlignment="Center" Margin="6,0,0,0"/>
     </StackPanel>
 </UserControl>

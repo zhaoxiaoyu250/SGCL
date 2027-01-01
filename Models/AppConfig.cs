@@ -13,11 +13,38 @@ public class AppConfig
     /// <summary>下载并发线程数（默认 8，避免对官方源过于激进触发限流）。</summary>
     public int MaxDownloadThreads { get; set; } = 8;
 
+    /// <summary>是否启用 DoH 解析下载域名（默认开启；解析失败自动回退系统 DNS）。</summary>
+    public bool EnableDoh { get; set; } = true;
+
     /// <summary>主题色十六进制，如 #1772E2。</summary>
     public string ThemeColor { get; set; } = "#1772E2";
 
+    /// <summary>外观模式：system 跟随系统 / light 浅色 / dark 深色。</summary>
+    public string ThemeMode { get; set; } = "dark";
+
+    /// <summary>导航布局：true = 左侧边栏（默认），false = 顶部栏（旧样式）。</summary>
+    public bool UseSideBar { get; set; } = true;
+
+    /// <summary>侧边栏/顶栏自定义背景色（#RRGGBB）；空字符串表示跟随外观模式默认（浅色白 / 深色深灰）。</summary>
+    public string SideBarColor { get; set; } = "";
+
+    /// <summary>页面背景图：空字符串 = 无背景；builtin:bgN = 内置图；其余为本地图片绝对路径。</summary>
+    public string PageBackground { get; set; } = "";
+
+    /// <summary>已应用的皮肤：空字符串表示默认头像；builtin:xxx 表示内置皮肤；其余为自定义 PNG 路径。</summary>
+    public string SelectedSkin { get; set; } = string.Empty;
+
+    /// <summary>已应用的披风：空字符串表示不佩戴；builtin:xxx 表示内置披风；其余为自定义 PNG 路径。</summary>
+    public string SelectedCape { get; set; } = string.Empty;
+
     /// <summary>最近一次使用的用户名（离线）。首次启动为空，由用户自己输入。</summary>
     public string LastUsername { get; set; } = string.Empty;
+
+    /// <summary>已添加的游戏账号列表（离线 / 微软 / 第三方）。</summary>
+    public List<AccountEntry> Accounts { get; set; } = new();
+
+    /// <summary>当前使用的账号 Id；空字符串表示尚未登录任何账号。</summary>
+    public string CurrentAccountId { get; set; } = string.Empty;
 
     /// <summary>是否已登录微软账号。</summary>
     public bool IsMicrosoftLoggedIn { get; set; }

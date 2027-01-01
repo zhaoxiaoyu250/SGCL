@@ -27,12 +27,15 @@ public static class DiagnosticsService
 
         try
         {
-            File.WriteAllText(Path.Combine(tempDir, "系统信息.txt"), BuildSystemInfo(gamePath, version), Encoding.UTF8);
+            var systemInfo = BuildSystemInfo(gamePath, version);
 
-            // 只拷贝日志，不带配置与账号缓存
-            TryCopy(Path.Combine(gamePath, "logs", "latest.log"), Path.Combine(tempDir, "latest.log"));
+            // 只拷贝日志，不带配置与账号缓存。游戏运行时持有 latest.log 写句柄，
+            // File.Copy 的 FileShare.Read 会共享冲突，必须用 FileShare.ReadWrite 流式拷贝
+            var mainLog = Path.Combine(gamePath, "logs", "latest.log");
+            if (!TryStreamCopy(mainLog, Path.Combine(tempDir, "latest.log")) && File.Exists(mainLog))
+                systemInfo += "latest.log 读取失败（可能被游戏进程占用），诊断包未包含该日志。" + Environment.NewLine;
             if (!string.IsNullOrWhiteSpace(version))
-                TryCopy(Path.Combine(gamePath, "versions", version, "logs", "latest.log"), Path.Combine(tempDir, "latest-version.log"));
+                TryStreamCopy(Path.Combine(gamePath, "versions", version, "logs", "latest.log"), Path.Combine(tempDir, "latest-version.log"));
 
             var crashDir = Path.Combine(gamePath, "crash-reports");
             if (Directory.Exists(crashDir))
@@ -41,6 +44,8 @@ public static class DiagnosticsService
                              .OrderByDescending(x => x.LastWriteTime).Take(3))
                     TryCopy(f.FullName, Path.Combine(tempDir, f.Name));
             }
+
+            File.WriteAllText(Path.Combine(tempDir, "系统信息.txt"), systemInfo, Encoding.UTF8);
 
             ZipFile.CreateFromDirectory(tempDir, zipPath);
         }
@@ -124,5 +129,19 @@ public static class DiagnosticsService
     private static void TryCopy(string from, string to)
     {
         try { if (File.Exists(from)) File.Copy(from, to, true); } catch { }
+    }
+
+    /// <summary>流式拷贝：以 FileShare.ReadWrite 打开源文件，游戏持有写句柄时也能读取；返回是否成功。</summary>
+    private static bool TryStreamCopy(string from, string to)
+    {
+        try
+        {
+            if (!File.Exists(from)) return false;
+            using var src = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var dst = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None);
+            src.CopyTo(dst, AppInfo.DownloadBufferSize);
+            return true;
+        }
+        catch { return false; }
     }
 }

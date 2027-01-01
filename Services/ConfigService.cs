@@ -14,8 +14,8 @@ public static class ConfigService
 
     private const int DefaultRamMb = 4096;
     private const int MinRamMb = 512;
-    private const int DefaultMaxThreads = 8;
-    private const int MaxThreadsHardLimit = 32;
+    /// <summary>下载线程数上限，与设置页滑块（16–128）保持一致，避免合法值被重置。</summary>
+    private const int MaxThreadsHardLimit = 128;
     /// <summary>选盘时要求的最小可用空间，避免选中总容量大但已快满的盘。</summary>
     private const long MinFreeSpaceBytes = 20L * 1024 * 1024 * 1024;
     private const int MinWindowWidth = 320;
@@ -103,8 +103,12 @@ public static class ConfigService
                         cfg.GamePath = DefaultGamePath(); // 旧默认目录在 C 盘且为空：迁移到容量最大的非 C 盘
                     if (cfg.LastUsername == null)
                         cfg.LastUsername = string.Empty;
-                    if (cfg.MaxDownloadThreads < 1 || cfg.MaxDownloadThreads > MaxThreadsHardLimit)
-                        cfg.MaxDownloadThreads = DefaultMaxThreads;
+                    // 账号列表容错：旧配置没有该字段时补空集合，避免后续判空
+                    cfg.Accounts ??= new();
+                    cfg.Accounts.RemoveAll(a => a is null || string.IsNullOrWhiteSpace(a.Name));
+                    cfg.CurrentAccountId ??= string.Empty;
+                    // 越界时钳位到边界而不是重置为默认值，尊重用户已选线程数
+                    cfg.MaxDownloadThreads = Math.Clamp(cfg.MaxDownloadThreads, 1, MaxThreadsHardLimit);
                     if (cfg.GlobalRamMb < MinRamMb)
                         cfg.GlobalRamMb = DefaultRamMb;
                     if (cfg.WindowWidth < MinWindowWidth) cfg.WindowWidth = DefaultWindowWidth;
@@ -113,6 +117,13 @@ public static class ConfigService
                         cfg.ModSort = "relevance";
                     if (string.IsNullOrWhiteSpace(cfg.ThemeColor))
                         cfg.ThemeColor = "#1772E2";
+                    if (string.IsNullOrWhiteSpace(cfg.ThemeMode) || cfg.ThemeMode is not ("system" or "light" or "dark"))
+                        cfg.ThemeMode = "system";
+                    cfg.SelectedSkin ??= string.Empty;
+                    cfg.SelectedCape ??= string.Empty;
+                    // 个性化新增字段容错：旧配置没有时补空串（= 默认值）
+                    cfg.SideBarColor ??= string.Empty;
+                    cfg.PageBackground ??= string.Empty;
                     if (string.IsNullOrWhiteSpace(cfg.GcMode) || cfg.GcMode is not ("auto" or "g1" or "zgc"))
                         cfg.GcMode = "auto";
                     return cfg;

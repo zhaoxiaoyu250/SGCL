@@ -1,5 +1,5 @@
 ﻿#define MyAppName "SGCL"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.4"
 #define MyAppPublisher "曙光鸽鸽"
 #define MyAppExeName "ShiningGlowCraftLauncher.exe"
 ; 输出目录：默认相对路径（仓库内 artifacts），CI 或本地可通过 /DSiteDownloads=绝对路径 覆盖。

@@ -34,7 +34,8 @@ public static class ModrinthService
         string? loader = null)
     {
         // 仅允许合法项目类型，避免传入任意值造成 facets 非法或无意义查询
-        if (searchType is not ("mod" or "modpack" or "resourcepack" or "shader"))
+        // datapack 是 Modrinth 的正式项目类型，且下载落盘确有 datapacks 目录，必须放行
+        if (searchType is not ("mod" or "modpack" or "resourcepack" or "shader" or "datapack"))
             searchType = "mod";
 
         // Modrinth facets：外层数组里每个子数组之间是「且」的关系
@@ -173,7 +174,10 @@ public static class ModrinthService
 
         var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(json);
-        var byHash = map.ToDictionary(m => m.Sha1.ToLowerInvariant(), m => m.FilePath);
+        // mods 目录可能有两份内容完全相同的 jar（SHA1 重复），直接 ToDictionary 会抛重复键异常，
+        // 先 GroupBy 去重，同一哈希保留第一个本地文件
+        var byHash = map.GroupBy(m => m.Sha1.ToLowerInvariant())
+                        .ToDictionary(g => g.Key, g => g.First().FilePath);
 
         var result = new List<ModUpdate>();
         if (doc.RootElement.ValueKind != JsonValueKind.Object) return result;

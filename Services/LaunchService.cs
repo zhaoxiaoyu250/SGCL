@@ -28,7 +28,8 @@ namespace ShiningGlowCraftLauncher.Services;
 /// </summary>
 public sealed class LaunchService : IDisposable
 {
-    private const int MaxThreadsHardLimit = 32;
+    // 与设置页滑块上限（128）保持一致，否则用户选 64/128 会被静默压回 32
+    private const int MaxThreadsHardLimit = 128;
     private const int DefaultThreads = 8;
     private const int InstallerMaxChecker = 4;
     private const int InstallerBoundedCapacity = 100;
@@ -36,8 +37,26 @@ public sealed class LaunchService : IDisposable
     private static readonly TimeSpan HttpTimeout = TimeSpan.FromMinutes(10);
 
     // 复用的空进度对象：CmlLib 要求非空，避免每次下载都 new 两个空委托
-    private static readonly Progress<InstallerProgressChangedEventArgs> NoopFileProgress = new(_ => { });
     private static readonly Progress<ByteProgress> NoopByteProgress = new(_ => { });
+
+    /// <summary>
+    /// CmlLib 4.x 的 InstallAsync / InstallAndBuildProcessAsync 只通过传入的 IProgress 报告进度，
+    /// 不会触发 FileProgressChanged 事件；这里包一层，同时转发给调用方进度与事件订阅者。
+    /// </summary>
+    private IProgress<InstallerProgressChangedEventArgs> CreateFileProgress(
+        IProgress<InstallerProgressChangedEventArgs>? target) =>
+        new ForwardProgress(e =>
+        {
+            target?.Report(e);
+            FileProgressChanged?.Invoke(this, e);
+        });
+
+    private sealed class ForwardProgress : IProgress<InstallerProgressChangedEventArgs>
+    {
+        private readonly Action<InstallerProgressChangedEventArgs> _onReport;
+        public ForwardProgress(Action<InstallerProgressChangedEventArgs> onReport) => _onReport = onReport;
+        public void Report(InstallerProgressChangedEventArgs value) => _onReport(value);
+    }
 
     private readonly HttpClient _http;
     private MinecraftLauncher? _launcher;
@@ -148,6 +167,137 @@ public sealed class LaunchService : IDisposable
             .ToArray();
     }
 
+    /// <summary>显示名 → 真实目录名 的映射（用于把加载器版本显示成纯游戏版本）。</summary>
+    public readonly Dictionary<string, string> DisplayToRealVersion = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>显示名 → 真实版本目录名（Fabric/Forge 加载器目录）；无映射时回退原值。</summary>
+    public string ResolveRealVersion(string? display) =>
+        !string.IsNullOrWhiteSpace(display) && DisplayToRealVersion.TryGetValue(display, out var real)
+        && !string.IsNullOrWhiteSpace(real) ? real : display ?? "";
+
+    /// <summary>
+    /// 可显示、可选择的版本列表：
+    /// 1) 排除仅作为其他版本 inheritsFrom 父版本的原版目录
+    /// 2) 加载器版本（如 "fabric-loader-0.20.1-26.4.1"）不显示原名，
+    ///    只显示提取出的游戏版本号（如 "26.4.1"）。安装模组时自动从版本 json 识别加载器。
+    /// </summary>
+    public string[] GetSelectableVersions()
+    {
+        var all = GetLocalVersions();
+        if (all.Length <= 1) return all;
+
+        var inheritedParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in all)
+        {
+            try
+            {
+                var jsonPath = Path.Combine(_gamePath, "versions", name, name + ".json");
+                using var doc = JsonDocument.Parse(File.ReadAllText(jsonPath));
+                if (doc.RootElement.TryGetProperty("inheritsFrom", out var parentEl)
+                    && parentEl.ValueKind == JsonValueKind.String)
+                {
+                    var parent = parentEl.GetString();
+                    if (!string.IsNullOrWhiteSpace(parent)) inheritedParents.Add(parent);
+                }
+            }
+            catch { }
+        }
+
+        DisplayToRealVersion.Clear();
+        var loaderKeywords = new[] { "forge", "fabric", "neoforge", "quilt", "lite" };
+        var result = new List<string>();
+
+        foreach (var name in all)
+        {
+            if (inheritedParents.Contains(name)) continue;
+
+            var lower = name.ToLowerInvariant();
+            bool isLoaderVariant = loaderKeywords.Any(k => lower.Contains(k));
+
+            if (isLoaderVariant)
+            {
+                // 从 "fabric-loader-0.20.1-26.4.1" 提取游戏版本 "26.4.1"
+                var parts = name.Split('-');
+                var gameVer = parts[^1]; // 最后一段是游戏版本
+                if (!string.IsNullOrWhiteSpace(gameVer))
+                {
+                    // 映射显示名 → 真实目录名
+                    DisplayToRealVersion[gameVer] = name;
+                    if (!result.Contains(gameVer))
+                        result.Add(gameVer);
+                }
+            }
+            else
+            {
+                // 纯游戏版本，直接显示
+                result.Add(name);
+                DisplayToRealVersion[name] = name;
+            }
+        }
+
+        return result.Distinct().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    /// <summary>
+    /// 自动识别某个本地版本装了什么加载器（forge / neoforge / fabric / quilt / 无）。
+    /// 通过读版本 json 的 mainClass / id / libraries 判断。
+    /// </summary>
+    public string DetectLoader(string versionName)
+    {
+        try
+        {
+            var versionsDir = Path.Combine(_gamePath, "versions");
+            // 1) 先找同名目录
+            var actualDir = Path.Combine(versionsDir, versionName);
+            if (!Directory.Exists(actualDir))
+            {
+                // 2) 找"以 -版本名 结尾"的目录（如 fabric-0.16.5-1.20.1）
+                var match = Directory.GetDirectories(versionsDir)
+                    .FirstOrDefault(d => Path.GetFileName(d)!.EndsWith("-" + versionName, StringComparison.OrdinalIgnoreCase));
+                if (match != null) actualDir = match;
+            }
+            var jsonPath = Path.Combine(actualDir, Path.GetFileName(actualDir) + ".json");
+            if (!File.Exists(jsonPath)) return "";
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(jsonPath));
+            var root = doc.RootElement;
+
+            // 检查 id
+            if (root.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String)
+            {
+                var id = idEl.GetString()!.ToLowerInvariant();
+                if (id.Contains("forge")) return "forge";
+                if (id.Contains("neoforge")) return "neoforge";
+                if (id.Contains("fabric")) return "fabric";
+                if (id.Contains("quilt")) return "quilt";
+            }
+            // 检查 mainClass
+            if (root.TryGetProperty("mainClass", out var mcEl) && mcEl.ValueKind == JsonValueKind.String)
+            {
+                var mc = mcEl.GetString()!.ToLowerInvariant();
+                if (mc.Contains("fabric")) return "fabric";
+                if (mc.Contains("quilt")) return "quilt";
+                if (mc.Contains("forge")) return "forge";
+                if (mc.Contains("neoforge")) return "neoforge";
+            }
+            // 检查 libraries 里的加载器关键字
+            if (root.TryGetProperty("libraries", out var libs) && libs.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var lib in libs.EnumerateArray())
+                {
+                    if (!lib.TryGetProperty("name", out var nameEl) || nameEl.ValueKind != JsonValueKind.String) continue;
+                    var libName = nameEl.GetString()!.ToLowerInvariant();
+                    if (libName.Contains("fabric")) return "fabric";
+                    if (libName.Contains("forge")) return "forge";
+                    if (libName.Contains("neoforge")) return "neoforge";
+                    if (libName.Contains("quilt")) return "quilt";
+                }
+            }
+        }
+        catch { }
+        return "";
+    }
+
     public async Task<IVersionMetadata[]> GetOnlineVersionsAsync()
     {
         EnsureLauncher();
@@ -193,15 +343,15 @@ public sealed class LaunchService : IDisposable
     public async Task DownloadVersionAsync(string version)
     {
         EnsureLauncher();
-        // 复用缓存的非空进度对象：CmlLib 内部会向上抛进度，传 null 在某些版本会触发空引用导致下载中断
+        var fileProgress = CreateFileProgress(null);
         try
         {
-            await _launcher!.InstallAsync(version, NoopFileProgress, NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
+            await _launcher!.InstallAsync(version, fileProgress, NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception) when (!UseMirror)
         {
             ActivateMirrorFallback();
-            await _launcher!.InstallAsync(version, NoopFileProgress, NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
+            await _launcher!.InstallAsync(version, fileProgress, NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -241,12 +391,12 @@ public sealed class LaunchService : IDisposable
         for (int attempt = 0; attempt < 2; attempt++)
         {
             var launcher = new MinecraftLauncher(CreateParameters(path, useMirror || attempt == 1, maxThreads));
-            EventHandler<InstallerProgressChangedEventArgs> handler = (_, e) => progress?.Report(e);
-            launcher.FileProgressChanged += handler;
+            // CmlLib 4.x 不会触发 FileProgressChanged 事件，必须把进度对象传进 InstallAsync
+            var fileProgress = CreateFileProgress(progress);
             try
             {
                 loaderProgress?.Report($"正在获取 {version} 的版本信息...");
-                await launcher.InstallAsync(version, NoopFileProgress, NoopByteProgress, cancellationToken).ConfigureAwait(false);
+                await launcher.InstallAsync(version, fileProgress, NoopByteProgress, cancellationToken).ConfigureAwait(false);
 
                 loaderProgress?.Report("原版下载完成，正在安装加载器...");
                 return loader switch
@@ -269,10 +419,6 @@ public sealed class LaunchService : IDisposable
                 firstError = ex;
                 if (useMirror || attempt == 1) throw;
                 MirrorFallbackActivated?.Invoke(this, EventArgs.Empty);
-            }
-            finally
-            {
-                launcher.FileProgressChanged -= handler;
             }
         }
 
@@ -349,10 +495,17 @@ public sealed class LaunchService : IDisposable
     public async Task<Process?> LaunchAsync(string version, MLaunchOption option, bool installIfNeeded = true)
     {
         EnsureLauncher();
+        // 显示名 → 真实版本目录名：装了 Fabric/Forge 时下拉框显示「1.20.1」，
+        // 必须换成加载器目录名再交给 CmlLib，否则启动的是不带加载器的裸原版
+        version = ResolveRealVersion(version);
         try
         {
             if (installIfNeeded)
-                return await _launcher!.InstallAndBuildProcessAsync(version, option, CancellationToken.None).ConfigureAwait(false);
+            {
+                // 传进度对象，启动前补全文件时界面才能刷新下载进度
+                return await _launcher!.InstallAndBuildProcessAsync(
+                    version, option, CreateFileProgress(null), NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
+            }
 
             // 文件已完整：跳过下载，直接构建并启动进程
             var process = await _launcher!.BuildProcessAsync(version, option, CancellationToken.None).ConfigureAwait(false);
@@ -364,7 +517,8 @@ public sealed class LaunchService : IDisposable
         {
             // 启动前若需补全游戏文件，官方源不可达时自动回退镜像重试
             ActivateMirrorFallback();
-            return await _launcher!.InstallAndBuildProcessAsync(version, option, CancellationToken.None).ConfigureAwait(false);
+            return await _launcher!.InstallAndBuildProcessAsync(
+                version, option, CreateFileProgress(null), NoopByteProgress, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -376,7 +530,8 @@ public sealed class LaunchService : IDisposable
     {
         try
         {
-            return CheckVersionReady(version, 0);
+            // 与 LaunchAsync 一致：按真实版本目录检查文件是否齐全
+            return CheckVersionReady(ResolveRealVersion(version), 0);
         }
         catch
         {

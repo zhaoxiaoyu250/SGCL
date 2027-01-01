@@ -18,30 +18,36 @@ public sealed record CrashReport(
 /// </summary>
 public static class CrashDiagnosis
 {
-    private sealed record Rule(string[] Patterns, string Title, string Suggestion);
+    // Weight：规则可信度。裸词（如 "requires"）命中量大但误诊率高，权重低的条目
+    // 在取前 3 条时会被特征更明确的条目挤掉。
+    private sealed record Rule(string[] Patterns, string Title, string Suggestion, int Weight);
 
     private static readonly Rule[] Rules =
     {
         new(new[] { "UnsupportedClassVersionError", "class file version" }, "Java 版本不匹配",
-            "当前 Java 版本低于游戏要求。Minecraft 1.20.5 及以上需要 Java 21，请在设置中更换或让启动器自动下载 Java 21。"),
+            "当前 Java 版本低于游戏要求。Minecraft 1.20.5 及以上需要 Java 21，请在设置中更换或让启动器自动下载 Java 21。", 10),
         new(new[] { "java.lang.OutOfMemoryError", "Java heap space", "GC overhead limit exceeded" }, "内存不足",
-            "请调大该版本的内存分配（建议 4–8 GB），并确认没有同时运行过多程序。"),
+            "请调大该版本的内存分配（建议 4–8 GB），并确认没有同时运行过多程序。", 10),
         new(new[] { "ModResolutionException", "Incompatible mods found", "Incompatible mod set" }, "Mod 冲突",
-            "存在互相冲突或版本不兼容的 Mod。请在「版本设置 → Mod」中禁用最近添加的 Mod，逐个排查。"),
-        new(new[] { "Missing or unsupported mandatory dependencies", "requires", "Missing dependency" }, "缺少前置 Mod",
-            "部分 Mod 依赖的前置未安装或版本不符。Mod 列表中的「可能缺少前置」提示可帮助你定位。"),
+            "存在互相冲突或版本不兼容的 Mod。请在「版本设置 → Mod」中禁用最近添加的 Mod，逐个排查。", 9),
+        // 原裸词 "requires" 会命中任意含该词的堆栈，改为加载器报错里的固定搭配
+        new(new[] { "Missing or unsupported mandatory dependencies", "requires mod", "requires a mod",
+                    "requires libraries", "Missing dependency" }, "缺少前置 Mod",
+            "部分 Mod 依赖的前置未安装或版本不符。Mod 列表中的「可能缺少前置」提示可帮助你定位。", 8),
         new(new[] { "java.lang.NoClassDefFoundError", "ClassNotFoundException" }, "缺少依赖库",
-            "通常是 Mod/加载器文件不完整。请删除对应 Mod 重新下载，或重新安装游戏版本。"),
+            "通常是 Mod/加载器文件不完整。请删除对应 Mod 重新下载，或重新安装游戏版本。", 7),
         new(new[] { "Mixin apply failed", "MixinTransformerError", "MixinException" }, "Mod 注入失败",
-            "Mixin 冲突多由多个 Mod 修改同一处代码引起。请禁用功能重叠的 Mod（如多个优化/光影类 Mod）。"),
+            "Mixin 冲突多由多个 Mod 修改同一处代码引起。请禁用功能重叠的 Mod（如多个优化/光影类 Mod）。", 7),
         new(new[] { "Failed to create display", "GLFW error", "Pixel format not accelerated", "EXCEPTION_ACCESS_VIOLATION" }, "显卡或驱动问题",
-            "请更新显卡驱动；若为双显卡笔记本，尝试在显卡控制面板中为 Java 指定高性能显卡。"),
-        new(new[] { "Could not find or load main class", "Error: Could not find or load main class" }, "游戏文件不完整",
-            "版本核心文件可能缺失或损坏，请在「下载」页重新安装该版本。"),
-        new(new[] { "Unable to access", "Connection timed out", "Failed to verify username" }, "网络或登录问题",
-            "请检查网络连接，或退出微软账号后重新登录。"),
-        new(new[] { "java.lang.SecurityException" }, "权限问题",
-            "请确认游戏目录可写，且启动器未被安全软件拦截。"),
+            "请更新显卡驱动；若为双显卡笔记本，尝试在显卡控制面板中为 Java 指定高性能显卡。", 8),
+        new(new[] { "Could not find or load main class", "Couldn't extract jar" }, "游戏文件不完整",
+            "版本核心文件可能缺失或损坏，请在「下载」页重新安装该版本。", 8),
+        // 原裸词 "Unable to access" 过泛（该短语实为文件被占用类报错），已移到「权限问题」；
+        // 本条只保留边界明确的网络/登录特征，且因泛化风险整体降权
+        new(new[] { "Connection timed out", "Failed to verify username" }, "网络或登录问题",
+            "请检查网络连接，或退出微软账号后重新登录。", 5),
+        new(new[] { "java.lang.SecurityException", "Unable to access the following file(s)" }, "权限问题",
+            "请确认游戏目录可写、没有其他程序（如另一个游戏实例或安全软件）占用游戏文件，且启动器未被安全软件拦截。", 6),
     };
 
     public static CrashReport Analyze(string gamePath, string version, int exitCode)
@@ -53,13 +59,15 @@ public static class CrashDiagnosis
         if (crashPath != null) text += ReadTail(crashPath, 400);
         if (logPath != null) text += "\n" + ReadTail(logPath, 250);
 
-        var findings = new List<CrashFinding>();
+        // 全量收集命中条目后按权重取前 3：泛化词命中的低权重结论会被高置信度结论挤掉，
+        // 而不是像原来那样按声明顺序截断（权重相同保持规则声明顺序，OrderByDescending 是稳定排序）
+        var matched = new List<(CrashFinding Finding, int Weight)>();
         foreach (var rule in Rules)
         {
             if (rule.Patterns.Any(p => text.Contains(p, StringComparison.OrdinalIgnoreCase)))
-                findings.Add(new CrashFinding(rule.Title, rule.Suggestion));
-            if (findings.Count >= 3) break;
+                matched.Add((new CrashFinding(rule.Title, rule.Suggestion), rule.Weight));
         }
+        var findings = matched.OrderByDescending(m => m.Weight).Take(3).Select(m => m.Finding).ToList();
 
         if (findings.Count == 0)
         {

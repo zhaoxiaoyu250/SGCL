@@ -12,19 +12,32 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 
 软件完全免费、开源（MIT License），**不分发 Minecraft 游戏本体**或任何受版权保护的游戏资源。启动游戏需要你自备合法的微软账号，并遵守 [Minecraft EULA](https://www.minecraft.net/eula)。
 
+![SGCL 主界面](https://sgcl.pages.dev/assets/shots/launch.webp)
+
+官网与下载：<https://sgcl.pages.dev> · 使用教程：<https://sgcl.pages.dev/guide>
+
 ## 功能特性
+
+### 启动台仪表盘
+- 主页右侧集中展示累计游玩时长、启动次数、已安装版本与最近游玩记录，点击最近游玩可切换当前版本
+- 快捷入口直达下载游戏、浏览 Mod、导入整合包、版本动态、游戏目录与日志查看器
+- 版本动态卡片读取 Mojang 公开版本清单，展示最新正式版与快照
 
 ### 游戏启动与版本管理
 - 下载并安装 Minecraft 版本到任意目录，自动扫描本地已有版本
 - 启动前进行文件完整性校验，缺失文件自动补全
+- 游戏异常退出时读取日志 / 崩溃报告做本地诊断，给出可读原因
+- 版本设置：独立内存 / Java / 窗口尺寸 / 隔离、资源包、光影包、Mod 管理、存档与服务器列表
 - 启动参数：最大内存、Java 路径、分辨率、全屏、额外 JVM 参数
 
-### 下载源与镜像
-- Mojang 官方源与 BMCLAPI 镜像可切换
+### 下载源与 DoH 加速
+- **默认开启 DoH 解析下载域名**（阿里 / 腾讯公共 DoH，结果缓存 5 分钟，失败自动回退系统 DNS），可在「设置 → 下载设置」关闭
+- Mojang 官方源与 BMCLAPI 镜像可切换，支持一键测速
 - 官方源下载失败时自动回退到国内镜像
 
-### Mod 加载器
+### Mod 加载器与整合包
 - 支持安装 **Fabric、Quilt、Forge、NeoForge**
+- 支持导入 Modrinth `.mrpack` 与带 `manifest.json` 的整合包，自动创建独立版本并下载依赖文件
 
 ### 账号登录
 - 微软账号 OAuth 登录，令牌以 **Windows DPAPI（当前用户）加密**保存到 `%APPDATA%\SGCL`，同机其他用户无法解密
@@ -72,7 +85,7 @@ SGCL（Shining Glow Craft Launcher）是由 **@曙光鸽鸽** 开发的 Minecraf
 每个安装包的 SHA-256 校验值公布在官网下载页与对应 GitHub Release 的说明中。下载后可在命令行执行：
 
 ```powershell
-certutil -hashfile SGCL-Setup-1.0.3.exe SHA256
+certutil -hashfile SGCL-Setup-1.0.4.exe SHA256
 ```
 
 结果与公布值一致即说明文件完整、未被篡改。
@@ -96,6 +109,7 @@ SGCL 在本地运行，不含统计 SDK、广告与遥测，**不向开发者服
 | Modrinth（api.modrinth.com） | 你主动搜索 / 浏览 / 下载资源时 | 搜索关键词 |
 | Adoptium / 清华镜像 | 你主动点击下载 Java 时 | 无 |
 | minotar.net | **默认开启**的在线头像；可在「设置 → 体验」关闭 | 你的玩家名（用于渲染头像）。头像会缓存到本地，同一名字不再重复请求 |
+| 阿里 / 腾讯公共 DoH（dns.alidns.com / doh.pub） | **默认开启**的 DoH 域名解析；可在「设置 → 下载设置」关闭 | 待解析的下载域名（如 api.modrinth.com）；解析失败自动回退系统 DNS |
 | sgcl.pages.dev / GitHub | 你主动检查更新时 | 版本号 |
 
 补充说明：

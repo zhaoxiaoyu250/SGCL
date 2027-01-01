@@ -42,6 +42,7 @@ public partial class ServersWindow : Window
 {
     private readonly ObservableCollection<ServerEntry> _servers = new();
     private readonly DispatcherTimer _timer;
+    private bool _closed; // 窗口是否已关闭，防止 Loaded 异步续体在关闭后再启动定时器
     private static string FilePath => Path.Combine(ConfigService.UserDataDir, "servers.json");
 
     public ServersWindow()
@@ -51,8 +52,14 @@ public partial class ServersWindow : Window
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _timer.Tick += async (_, _) => await RefreshAllAsync();
-        Loaded += async (_, _) => { Load(); await RefreshAllAsync(); _timer.Start(); };
-        Closed += (_, _) => _timer.Stop();
+        Loaded += async (_, _) =>
+        {
+            Load();
+            await RefreshAllAsync();
+            if (_closed) return; // 打开后立即关闭时不再启动，避免定时器泄漏并持续发起 TCP 探测
+            _timer.Start();
+        };
+        Closed += (_, _) => { _closed = true; _timer.Stop(); };
     }
 
     private void Load()
@@ -83,7 +90,7 @@ public partial class ServersWindow : Window
         var address = TxtAddress.Text.Trim();
         if (string.IsNullOrWhiteSpace(address))
         {
-            MessageBox.Show("请填写服务器地址。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            ThemedMsg.Show("请填写服务器地址。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 

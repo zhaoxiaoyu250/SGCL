@@ -22,6 +22,7 @@ public partial class DownloadVersionDialog : Window
     private CancellationTokenSource? _cts;
     private bool _running;
     private bool _completed;
+    private bool _closingConfirmed; // 已确认"取消并关闭"，OnClosing 不再二次询问
 
     /// <summary>安装完成后的版本名（安装加载器时为加载器版本名）。</summary>
     public string InstalledVersionName { get; private set; } = string.Empty;
@@ -191,18 +192,17 @@ public partial class DownloadVersionDialog : Window
     {
         if (_running) return;
 
-        // 已完成：此按钮变为“完成”
+        // 已完成：此按钮变为"完成"
         if (_completed)
         {
-            DialogResult = true;
-            Close();
+            DialogResult = true; // 赋值即触发关窗，无需再显式 Close
             return;
         }
 
         var dir = TxtInstallDir.Text.Trim();
         if (string.IsNullOrWhiteSpace(dir))
         {
-            MessageBox.Show(this, "请填写安装目录", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            ThemedMsg.Show(this, "请填写安装目录", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -211,7 +211,7 @@ public partial class DownloadVersionDialog : Window
 
         if (loader is "forge" or "neoforge" && string.IsNullOrWhiteSpace(SelectedLoaderVersion))
         {
-            MessageBox.Show(this, "请先选择加载器版本（或等待版本列表加载完成）", "提示",
+            ThemedMsg.Show(this, "请先选择加载器版本（或等待版本列表加载完成）", "提示",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -222,7 +222,7 @@ public partial class DownloadVersionDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"无法创建安装目录：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            ThemedMsg.Show(this, $"无法创建安装目录：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -297,7 +297,7 @@ public partial class DownloadVersionDialog : Window
         catch (Exception ex)
         {
             TxtStatus.Text = "下载失败";
-            MessageBox.Show(this,
+            ThemedMsg.Show(this,
                 $"下载失败：{ex.Message}\n\n如果网络不稳定，可把下载源切换为 BMCLAPI 镜像后重试。",
                 "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -308,6 +308,7 @@ public partial class DownloadVersionDialog : Window
             PbProgress.IsIndeterminate = false;
             CmbLoader.IsEnabled = true;
             CmbLoaderVersion.IsEnabled = true;
+            BtnCancel.IsEnabled = true; // 恢复"停止下载"时禁用的取消按钮
             if (!_completed)
             {
                 BtnStart.Content = "重试";
@@ -342,7 +343,7 @@ public partial class DownloadVersionDialog : Window
     /// <summary>未检测到 Java 时，询问并自动下载 Java 21 到启动器目录。</summary>
     private async Task<bool> EnsureJavaAsync()
     {
-        var r = MessageBox.Show(this,
+        var r = ThemedMsg.Show(this,
             "安装 Forge / NeoForge 需要 Java，但没有检测到可用的 Java。\n\n" +
             "是否现在自动下载并配置 Java 21？（约 200MB）",
             "需要 Java", MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -374,7 +375,7 @@ public partial class DownloadVersionDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Java 下载失败：{ex.Message}", "错误",
+            ThemedMsg.Show(this, $"Java 下载失败：{ex.Message}", "错误",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
@@ -382,6 +383,7 @@ public partial class DownloadVersionDialog : Window
         {
             _running = false;
             BtnStart.IsEnabled = true;
+            BtnCancel.IsEnabled = true; // Java 下载期间点"停止下载"会禁用取消按钮，这里统一恢复
             PbProgress.IsIndeterminate = false;
         }
     }
@@ -395,34 +397,35 @@ public partial class DownloadVersionDialog : Window
             _cts?.Cancel();
             return;
         }
-        DialogResult = _completed;
-        Close();
+        DialogResult = _completed; // 赋值即触发关窗，无需再显式 Close
     }
 
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
-        if (_running)
+        if (_running && !_closingConfirmed)
         {
-            var r = MessageBox.Show(this, "正在下载，确定要取消并关闭吗？", "确认",
+            var r = ThemedMsg.Show(this, "正在下载，确定要取消并关闭吗？", "确认",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
+            _closingConfirmed = true; // 已确认，后续 OnClosing 不再重复询问
             _cts?.Cancel();
         }
-        DialogResult = _completed;
-        Close();
+        DialogResult = _completed; // 赋值即触发关窗；若再显式 Close 会与 OnClosing 的取消逻辑打架
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_running)
+        // 已经确认过关闭（BtnClose/上一轮 OnClosing），直接放行，避免二次弹框
+        if (_running && !_closingConfirmed)
         {
-            var r = MessageBox.Show(this, "正在下载，确定要取消并关闭吗？", "确认",
+            var r = ThemedMsg.Show(this, "正在下载，确定要取消并关闭吗？", "确认",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes)
             {
                 e.Cancel = true;
                 return;
             }
+            _closingConfirmed = true;
             _cts?.Cancel();
         }
     }

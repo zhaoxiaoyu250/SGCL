@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using ShiningGlowCraftLauncher.Services;
 
 namespace ShiningGlowCraftLauncher.Dialogs;
 
@@ -144,12 +145,12 @@ public partial class ResourcesWindow : Window
             Directory.CreateDirectory(_gameDir);
             File.WriteAllLines(_optionsPath, lines, new UTF8Encoding(false));
             TxtHint.Text = "已保存到 options.txt。";
-            MessageBox.Show("资源包顺序已保存。\n重启游戏后生效。", "完成",
+            ThemedMsg.Show("资源包顺序已保存。\n重启游戏后生效。", "完成",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("保存失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            ThemedMsg.Show("保存失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

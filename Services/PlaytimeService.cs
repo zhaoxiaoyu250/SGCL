@@ -28,7 +28,17 @@ public static class PlaytimeService
             var json = File.ReadAllText(FilePath);
             return JsonSerializer.Deserialize<List<PlaytimeRecord>>(json) ?? new List<PlaytimeRecord>();
         }
-        catch { return new List<PlaytimeRecord>(); }
+        catch
+        {
+            // 解析失败（半截 JSON 等）：先把坏文件改名备份，避免随后的 Save 直接覆盖掉可恢复的历史
+            try
+            {
+                var backup = FilePath + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                File.Move(FilePath, backup, true);
+            }
+            catch { /* 备份失败也不崩溃 */ }
+            return new List<PlaytimeRecord>();
+        }
     }
 
     private static void Save(List<PlaytimeRecord> list)
@@ -36,8 +46,19 @@ public static class PlaytimeService
         try
         {
             Directory.CreateDirectory(ConfigService.UserDataDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(list,
+            // 与 ConfigService 一致：先写 .tmp 再原子替换，避免写入中途崩溃留下半截 JSON
+            var temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(list,
                 new JsonSerializerOptions { WriteIndented = true }));
+            try
+            {
+                File.Move(temp, FilePath, true);
+            }
+            catch
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                throw;
+            }
         }
         catch { /* 统计写入失败不影响游戏启动 */ }
     }
@@ -80,17 +101,30 @@ public static class PlaytimeService
         }
     }
 
+    /// <summary>返回全部游玩记录（按最近游玩倒序）；供主页仪表盘展示。</summary>
+    public static List<PlaytimeRecord> GetAll()
+    {
+        lock (Gate)
+        {
+            return Load().OrderByDescending(r => r.LastPlayed).ToList();
+        }
+    }
+
     /// <summary>供界面展示的摘要，例如「累计 2 小时 15 分 · 启动 6 次」。</summary>
     public static string GetSummary(string version)
     {
         if (string.IsNullOrWhiteSpace(version)) return "";
-        var rec = Load().FirstOrDefault(r => r.Version == version);
-        if (rec == null || rec.Launches == 0) return "尚无游玩记录";
+        // 与 RecordStart/RecordEnd 共用同一把锁，避免读到写入中的半截数据
+        lock (Gate)
+        {
+            var rec = Load().FirstOrDefault(r => r.Version == version);
+            if (rec == null || rec.Launches == 0) return "尚无游玩记录";
 
-        var span = TimeSpan.FromSeconds(rec.Seconds);
-        var duration = span.TotalHours >= 1
-            ? $"{(int)span.TotalHours} 小时 {span.Minutes} 分"
-            : $"{span.Minutes} 分钟";
-        return $"累计 {duration} · 启动 {rec.Launches} 次";
+            var span = TimeSpan.FromSeconds(rec.Seconds);
+            var duration = span.TotalHours >= 1
+                ? $"{(int)span.TotalHours} 小时 {span.Minutes} 分"
+                : $"{span.Minutes} 分钟";
+            return $"累计 {duration} · 启动 {rec.Launches} 次";
+        }
     }
 }

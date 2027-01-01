@@ -56,12 +56,16 @@ public static class SocialLinkService
         _ => Array.Empty<string>()
     };
 
-    // 注册表查询结果在进程生命周期内不变，缓存避免反复打开注册表
-    private static readonly Dictionary<string, bool> ProtocolCache = new(StringComparer.OrdinalIgnoreCase);
+    // 注册表结果缓存带时间戳：客户端可能在运行期间安装/卸载，负缓存不能永久生效；
+    // 超过 TTL 视为未缓存并重新检测
+    private static readonly TimeSpan ProtocolCacheTtl = TimeSpan.FromMinutes(5);
+    private static readonly Dictionary<string, (bool Registered, DateTime CheckedAt)> ProtocolCache = new(StringComparer.OrdinalIgnoreCase);
 
     private static bool IsProtocolRegistered(string protocol)
     {
-        if (ProtocolCache.TryGetValue(protocol, out var cached)) return cached;
+        if (ProtocolCache.TryGetValue(protocol, out var cached) &&
+            DateTime.UtcNow - cached.CheckedAt < ProtocolCacheTtl)
+            return cached.Registered;
         bool result;
         try
         {
@@ -78,7 +82,7 @@ public static class SocialLinkService
         {
             result = false;
         }
-        ProtocolCache[protocol] = result;
+        ProtocolCache[protocol] = (result, DateTime.UtcNow);
         return result;
     }
 }

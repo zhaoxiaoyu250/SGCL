@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -20,6 +21,11 @@ public static class JavaInstaller
     private static readonly Regex ZipLinkRegex = new(
         "href=\"(OpenJDK\\d+U-jdk_x64_windows_hotspot_[^\"]+\\.zip)\"",
         RegexOptions.Compiled, TimeSpan.FromSeconds(2));
+
+    // 提取文件名中 hotspot_ 之后的版本段（如 17.0.12_7 / 8u422b05），用于数值比较
+    private static readonly Regex ZipVersionRegex = new(
+        @"hotspot_(?<v>.+)\.zip$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
 
     /// <summary>默认（Java 21）目录，保持兼容。</summary>
     public static string JavaDir => GetJavaDir(21);
@@ -77,7 +83,23 @@ public static class JavaInstaller
                         throw new InvalidDataException("解压后的 Java 目录缺少 bin\\java.exe");
 
                     if (Directory.Exists(javaDir))
-                        Directory.Delete(javaDir, true);
+                    {
+                        // 直接递归删除在 java.exe 被运行中游戏占用时会抛 IOException 并被外层吞掉；
+                        // 改为先 Move 让位，Move 失败说明旧 Java 正被占用，直接报明确错误（不换源重试）
+                        var oldDir = javaDir + ".old";
+                        try { if (Directory.Exists(oldDir)) Directory.Delete(oldDir, true); } catch { }
+                        try
+                        {
+                            Directory.Move(javaDir, oldDir);
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new InvalidOperationException(
+                                $"Java {majorVersion} 正被占用（通常是游戏正在运行），请先关闭游戏后重试安装：{ex.Message}");
+                        }
+                        // 让位成功后尽力清理旧目录；仍被占用删不掉时留待下次安装处理
+                        try { Directory.Delete(oldDir, true); } catch { }
+                    }
                     Directory.Move(staging, javaDir);
                 }
                 catch
@@ -87,13 +109,15 @@ public static class JavaInstaller
                 }
                 return;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
+                // 仅用户主动取消直接终止；超时引发的 TaskCanceledException 交给下面的换源逻辑
                 throw;
             }
-            catch
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or SocketException)
             {
-                // 当前源失败，换下一个源
+                // 只有网络/磁盘 IO 类故障才值得换下一个源重试；
+                // 校验失败（InvalidDataException）等安全问题直接上抛，避免静默装载损坏的 JDK
             }
             finally
             {
@@ -119,9 +143,10 @@ public static class JavaInstaller
         try
         {
             var html = await Http.GetStringAsync(TunaDir(major), ct).ConfigureAwait(false);
+            // 按文件名解析出的版本号做数值比较挑“最新”；字符串排序会把 17.0.5 误判为大于 17.0.12
             var best = ZipLinkRegex.Matches(html)
                 .Select(m => m.Groups[1].Value)
-                .OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(v => v, Comparer<string>.Create(CompareHotspotZips))
                 .FirstOrDefault();
             if (best != null) urls.Add(TunaDir(major) + best);
         }
@@ -131,19 +156,53 @@ public static class JavaInstaller
         return urls;
     }
 
+    /// <summary>从镜像 zip 文件名提取版本数字段（17.0.12_7 → [17,0,12,7]；8u422b05 → [8,422,5]）。</summary>
+    private static int[] VersionParts(string zipName)
+    {
+        var m = ZipVersionRegex.Match(zipName);
+        if (!m.Success) return Array.Empty<int>();
+        var parts = m.Groups["v"].Value.Split(new[] { '.', '_', 'u', 'b' }, StringSplitOptions.RemoveEmptyEntries);
+        var nums = new List<int>(parts.Length);
+        foreach (var p in parts)
+            if (int.TryParse(p, out var n)) nums.Add(n);
+        return nums.ToArray();
+    }
+
+    /// <summary>逐段数值比较两个 hotspot zip 文件名的版本，位数不足按 0 补齐。</summary>
+    private static int CompareHotspotZips(string a, string b)
+    {
+        var pa = VersionParts(a);
+        var pb = VersionParts(b);
+        for (var i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+        {
+            var x = i < pa.Length ? pa[i] : 0;
+            var y = i < pb.Length ? pb[i] : 0;
+            if (x != y) return x.CompareTo(y);
+        }
+        return string.CompareOrdinal(a, b);
+    }
+
     private static async Task<string> GetExpectedSha256Async(int major, string downloadUrl, CancellationToken ct)
     {
+        string json;
         try
         {
-            var json = await Http.GetStringAsync(AdoptiumAssetsUrl(major), ct).ConfigureAwait(false);
+            json = await Http.GetStringAsync(AdoptiumAssetsUrl(major), ct).ConfigureAwait(false);
+        }
+        catch { /* 拿不到官方校验值时，DownloadAsync 会明确拒绝 */ return string.Empty; }
+
+        var target = "";
+        if (Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri))
+            target = Path.GetFileName(uri.AbsolutePath);
+        var isOfficialApi = downloadUrl.Contains("api.adoptium.net", StringComparison.OrdinalIgnoreCase);
+        // 官方重定向 URL 里没有文件名，按包名前缀核对“目标大版本 + Windows x64 + JDK zip”
+        var officialPrefix = $"OpenJDK{major}U-jdk_x64_windows_hotspot_";
+
+        try
+        {
             using var doc = JsonDocument.Parse(json);
-
-            var target = "";
-            if (Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri))
-                target = Path.GetFileName(uri.AbsolutePath);
-            var isOfficialApi = downloadUrl.Contains("api.adoptium.net", StringComparison.OrdinalIgnoreCase);
-
-            var firstChecksum = "";
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                throw new JsonException("校验接口响应格式异常");
             foreach (var pkg in doc.RootElement.EnumerateArray())
             {
                 if (!pkg.TryGetProperty("binary", out var binary)) continue;
@@ -152,18 +211,29 @@ public static class JavaInstaller
                 var checksum = package.TryGetProperty("checksum", out var c) ? c.GetString() : null;
                 if (string.IsNullOrWhiteSpace(checksum)) continue;
 
-                if (firstChecksum.Length == 0) firstChecksum = checksum;
-                if (isOfficialApi) return checksum;
-
                 var name = package.TryGetProperty("name", out var n) ? n.GetString() : null;
-                if (!string.IsNullOrEmpty(name) && name.Equals(target, StringComparison.OrdinalIgnoreCase))
-                    return checksum;
-            }
+                if (string.IsNullOrEmpty(name)) continue;
 
-            return isOfficialApi ? firstChecksum : "";
+                if (isOfficialApi)
+                {
+                    // 官方分支也要核对包名，不能盲取第一条校验值
+                    if (name!.StartsWith(officialPrefix, StringComparison.OrdinalIgnoreCase) &&
+                        name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        return checksum;
+                }
+                else if (name.Equals(target, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 镜像分支：package.name 必须与目标 URL 文件名完全一致才采用
+                    return checksum;
+                }
+            }
         }
-        catch { /* 拿不到官方校验值时，下面会明确拒绝 */ }
-        return string.Empty;
+        catch (JsonException) { /* 响应损坏按“未匹配到”处理 */ }
+
+        // 匹配不到对应校验值时明确报错（InvalidDataException 不会被外层当作可换源故障）
+        throw new InvalidDataException(isOfficialApi
+            ? $"未在校验接口中找到与 Java {major}（Windows x64 JDK）匹配的 SHA-256，已取消安装"
+            : $"未在校验接口中找到与「{target}」匹配的 SHA-256，已取消安装以避免装载来源不符的 JDK");
     }
 
     private static async Task DownloadAsync(int major, string url, string zipPath,

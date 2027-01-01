@@ -153,10 +153,11 @@ public static class ServerPing
         {
             var b = s.ReadByte();
             if (b < 0) throw new EndOfStreamException();
+            // 先判后累加：VarInt 最多 5 字节，第 5 字节 shift=28，再往后即为非法编码
+            if (shift > 28) throw new InvalidDataException("VarInt 过长");
             result |= (b & 0x7F) << shift;
             if ((b & 0x80) == 0) return result;
             shift += 7;
-            if (shift > 35) throw new InvalidDataException("VarInt 过长");
         }
     }
 
@@ -170,10 +171,11 @@ public static class ServerPing
             var n = await s.ReadAsync(one.AsMemory(0, 1), ct).ConfigureAwait(false);
             if (n <= 0) throw new EndOfStreamException();
             var b = one[0];
+            // 同同步版：第 5 字节之后（shift>28）直接判非法，避免 int 位移回绕读出脏数据
+            if (shift > 28) throw new InvalidDataException("VarInt 过长");
             result |= (b & 0x7F) << shift;
             if ((b & 0x80) == 0) return result;
             shift += 7;
-            if (shift > 35) throw new InvalidDataException("VarInt 过长");
         }
     }
 

@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>sgcl.ico</ApplicationIcon>
-    <Version>1.0.3</Version>
-    <AssemblyVersion>1.0.3.0</AssemblyVersion>
-    <FileVersion>1.0.3.0</FileVersion>
+    <Version>1.0.4</Version>
+    <AssemblyVersion>1.0.4.0</AssemblyVersion>
+    <FileVersion>1.0.4.0</FileVersion>
     <Product>SGCL</Product>
     <Company>曙光鸽鸽</Company>
     <!-- 程序以 asInvoker 运行，配置与账号缓存写在 %APPDATA%\SGCL（见 ConfigService），无需管理员权限 -->
@@ -21,10 +21,32 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="sgcl.ico" />
+    <Resource Include="sgcl.ico" />
+    <Resource Include="Assets\sgcl.png" />
     <Resource Include="Assets\shuguang.png" />
     <Resource Include="Assets\grass.png" />
     <Resource Include="Assets\avatar-default.png" />
+    <Resource Include="Assets\skins\steve.png" />
+    <Resource Include="Assets\skins\alex.png" />
+    <Resource Include="Assets\skins\creeper.png" />
+    <Resource Include="Assets\skins\diamond.png" />
+    <Resource Include="Assets\skins\redstone.png" />
+    <Resource Include="Assets\skins\ender.png" />
+    <!-- 账号管理页的内置头像会用到这几款皮肤，必须作为 Resource 嵌入，否则 pack URI 取不到 -->
+    <Resource Include="Assets\skins\mojang.png" />
+    <Resource Include="Assets\skins\notch.png" />
+    <Resource Include="Assets\skins\herobrine.png" />
+    <Resource Include="Assets\capes\redstone.png" />
+    <Resource Include="Assets\capes\creeper.png" />
+    <Resource Include="Assets\capes\diamond.png" />
+    <Resource Include="Assets\capes\flame.png" />
+    <Resource Include="Assets\capes\starry.png" />
+    <Resource Include="Assets\capes\grass.png" />
+    <!-- 个性化页的内置页面背景图（联机任务下载的 Minecraft 主题壁纸） -->
+    <Resource Include="Assets\backgrounds\bg1.png" />
+    <Resource Include="Assets\backgrounds\bg2.png" />
+    <Resource Include="Assets\backgrounds\bg3.png" />
+    <Resource Include="Assets\backgrounds\bg4.png" />
   </ItemGroup>
 
   <ItemGroup>
